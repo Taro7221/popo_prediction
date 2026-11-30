@@ -352,3 +352,33 @@
 ### 尚未處理
 - TC-R3-13 的「伺服器拒絕修改或刪除」要到 T-30（R11）與 T-44（R20）才能測。
 - TC-R3-10 的「計入每日失禁」屬於 R9，由 TC-R9-06 測試（T-35）。
+
+## 2026-11-30｜T-34：R8 回報與標籤
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_report_label.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-075）
+- 同一則通知只能回報一次；第二次回報**擋下**。
+- 回報**沒有期限**。
+- 新增案例只選 TC-R8-13（重複回報）；沒有新增 TC-R8-11（沿用通知的餐次）與 TC-R8-12（不在六個選項裡的值）。
+
+### 我產出的東西
+- `test-cases.md`：新增 TC-R8-13；`design.md` R8 說明同步更新。
+- `tests/test_report_label.py`：13 項（TC-R8-01～10、13，另加兩項：選項剛好是 AC-FR-07.1 的六個、只有「沒去—有排便」算失禁）。
+- `app/rules/report_label.py`：
+  - `REPORT_OPTIONS`：六個選項（用字依 D-020）。
+  - `validate_report(selected, existing_report)`：已回報過 → `already_reported`；沒選 → `no_option`；選兩個以上 → `multiple_options`；不在六個選項裡 → `unknown_option`（依 AC-FR-07.1；沒有對應的測試，見下方）。
+  - `training_label(report)`：True＝有排便、False＝沒有排便、None＝沒有回報（D-052）；傳入無效選項會報錯。
+  - `is_incontinence(report)`：只有「沒去—有排便」為 True（D-018）。
+
+### 驗證
+- 實作前：13 項全部失敗（原因都是「尚未實作」）。
+- 實作後：`tests.test_report_label` 13 項通過；全部 Python 測試 54 項通過；前端型別檢查沒有錯誤、`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_report_label.py` 在實作前後沒有被修改。
+
+### 尚未處理
+- `unknown_option` 與 `training_label` 收到無效選項時報錯，這兩個行為沒有測試保證（使用者沒有選 TC-R8-12）。
+- D-052「沿用原通知的餐次採同一回報」：R8 只負責從回報推出標籤；把同一個標籤套到沿用通知的那一餐，要等通知與餐次的關聯（T-36 R7、T-30 R11）完成後處理，目前沒有案例。
+- TC-R8-10「日誌不連結任何通知」在資料庫結構上的落實，由 T-30（R11）測試。
