@@ -6,7 +6,7 @@
 - D-055、D-087：只能有一位長者（程式與觸發器兩層）；還沒有長者時不能新增排便日誌與通知。
 - D-075、D-087：一則通知只能回報一次（程式檢查＋UNIQUE 限制）。
 - D-087：長者只存編號、稱呼、建立時間；時間一律帶時區，存成 ISO 8601 文字。
-- 飲食紀錄與風險結果的資料表在 T-31、T-40 加入。
+- D-101：飲食紀錄（照顧者填的飲水量與補值分開存，design B2）與每一次計算的紀錄。
 
 每次操作開一個連線、用完就關，供多執行緒的伺服器（R20）使用。
 """
@@ -20,7 +20,7 @@ from typing import Any, Mapping, Optional
 from app.config import load_settings
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-TABLES = ("elders", "bowel_logs", "notifications", "acknowledgements", "reports")
+TABLES = ("elders", "bowel_logs", "notifications", "acknowledgements", "reports", "diet_records", "computations")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS elders (
@@ -53,6 +53,31 @@ CREATE TABLE IF NOT EXISTS reports (
     notification_id INTEGER NOT NULL UNIQUE REFERENCES notifications(id),
     option TEXT NOT NULL,
     reported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS diet_records (
+    id INTEGER PRIMARY KEY,
+    elder_id INTEGER NOT NULL REFERENCES elders(id),
+    meal_time TEXT NOT NULL,
+    fiber TEXT NOT NULL,
+    fat TEXT NOT NULL,
+    stimulant TEXT NOT NULL,
+    water_ml INTEGER,
+    water_imputed_ml REAL,
+    confirmed_over_limit INTEGER NOT NULL,
+    submitted_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS computations (
+    id INTEGER PRIMARY KEY,
+    diet_record_id INTEGER NOT NULL REFERENCES diet_records(id),
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    probability REAL,
+    level TEXT,
+    window_start TEXT,
+    window_end TEXT,
+    notification_id INTEGER REFERENCES notifications(id),
+    message TEXT
 );
 CREATE TRIGGER IF NOT EXISTS elders_only_one BEFORE INSERT ON elders
 WHEN (SELECT COUNT(*) FROM elders) >= 1
@@ -236,6 +261,77 @@ class Storage:
             )
         except sqlite3.IntegrityError as error:  # 同時回報時，由 UNIQUE 限制擋下
             raise AlreadyReportedError(f"通知 {notification_id} 已經回報過") from error
+
+    # ---- 飲食紀錄（D-101） ----
+    def add_diet_record(self, entry: Mapping[str, Any], water_imputed_ml: Optional[float], submitted_at: datetime) -> int:
+        params = (
+            _time(entry["meal_time"]),
+            entry["fiber"],
+            entry["fat"],
+            entry["stimulant"],
+            entry.get("water_ml"),
+            water_imputed_ml,
+            int(bool(entry.get("confirmed_over_limit"))),
+            _time(submitted_at),
+        )
+        elder_id = self._elder_id()
+        return self._insert(
+            "INSERT INTO diet_records (elder_id, meal_time, fiber, fat, stimulant, water_ml, water_imputed_ml,"
+            " confirmed_over_limit, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (elder_id, *params),
+        )
+
+    def list_diet_records(self) -> list:
+        rows = self._query(
+            "SELECT id, meal_time, fiber, fat, stimulant, water_ml, water_imputed_ml, confirmed_over_limit,"
+            " submitted_at FROM diet_records ORDER BY id"
+        )
+        return [
+            {
+                "id": row_id,
+                "meal_time": _read_time(meal_time),
+                "fiber": fiber,
+                "fat": fat,
+                "stimulant": stimulant,
+                "water_ml": water_ml,
+                "water_imputed_ml": imputed,
+                "confirmed_over_limit": bool(confirmed),
+                "submitted_at": _read_time(submitted_at),
+            }
+            for row_id, meal_time, fiber, fat, stimulant, water_ml, imputed, confirmed, submitted_at in rows
+        ]
+
+    # ---- 計算紀錄（D-101） ----
+    _COMPUTATION_FIELDS = (
+        "diet_record_id", "started_at", "finished_at", "status", "probability", "level",
+        "window_start", "window_end", "notification_id", "message",
+    )
+    _COMPUTATION_TIMES = ("started_at", "finished_at", "window_start", "window_end")
+
+    def add_computation(self, record: Mapping[str, Any]) -> int:
+        values = tuple(
+            _optional_time(record[f]) if f in self._COMPUTATION_TIMES else record[f]
+            for f in self._COMPUTATION_FIELDS
+        )
+        return self._insert(
+            f"INSERT INTO computations ({', '.join(self._COMPUTATION_FIELDS)})"
+            f" VALUES ({', '.join('?' for _ in self._COMPUTATION_FIELDS)})",
+            values,
+        )
+
+    def list_computations(self, diet_record_id: Optional[int] = None) -> list:
+        sql = f"SELECT id, {', '.join(self._COMPUTATION_FIELDS)} FROM computations"
+        params: tuple = ()
+        if diet_record_id is not None:
+            sql += " WHERE diet_record_id = ?"
+            params = (diet_record_id,)
+        result = []
+        for row in self._query(sql + " ORDER BY id", params):
+            item = {"id": row[0]}
+            for field, value in zip(self._COMPUTATION_FIELDS, row[1:]):
+                item[field] = _read_time(value) if field in self._COMPUTATION_TIMES else value
+            result.append(item)
+        return result
 
     def get_report(self, notification_id: int) -> Optional[dict]:
         rows = self._query("SELECT option, reported_at FROM reports WHERE notification_id = ?", (notification_id,))

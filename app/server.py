@@ -14,21 +14,30 @@
   - GET /api/admin/session：已登入 200 {"logged_in": true}。
   - /api/admin/ 底下：先檢查登入（未登入 401），已登入但路徑不存在 404。
 - D-087：PUT、PATCH、DELETE（任何路徑）一律 405 {"error": "method_not_allowed"}。
+- D-101：POST /api/diet-records、GET /api/risk/current、POST /api/risk/retry（流程在 app/risk_service.py）；
+  資料庫第一次用到時才開啟；沒有模型檔時照樣啟動，計算一律失敗。
 
 各功能的 API 在對應任務（T-30 之後）加入。
 啟動：python -m app.server
 """
 
 import json
+import threading
+from datetime import datetime
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from urllib.parse import unquote, urlsplit
+from zoneinfo import ZoneInfo
 
 from app.admin_auth import AdminSessions
 from app.config import load_settings
+from app.model.deepsurv import load_model
+from app.risk_service import RiskService
+from app.storage import Storage
 
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 COOKIE_NAME = "admin_token"
 ADMIN_API = "/api/admin"
@@ -59,10 +68,34 @@ def server_address() -> tuple[str, int]:
 class AppServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], static_dir: Path):
+    def __init__(
+        self,
+        address: tuple[str, int],
+        static_dir: Path,
+        storage: Optional[Storage] = None,
+        model_dir: Optional[Path] = None,
+        clock: Optional[Callable[[], datetime]] = None,
+    ):
         super().__init__(address, RequestHandler)
         self.static_dir = Path(static_dir).resolve()
         self.sessions = AdminSessions()  # D-081：重開即清空
+        self.lock = threading.Lock()  # 一次處理一個資料寫入的請求
+        self._storage = storage
+        if clock is None:
+            zone = ZoneInfo(load_settings().get("time.timezone"))
+            clock = lambda: datetime.now(zone)  # noqa: E731
+        if model_dir is None:
+            model_dir = PROJECT_DIR / load_settings().get("storage.model_dir")
+        try:
+            self.model, h0 = load_model(model_dir)
+        except (OSError, ValueError, KeyError):
+            self.model, h0 = None, None  # D-101：沒有模型檔時計算一律失敗
+        self.risk = RiskService(self.get_storage, self.model, h0, clock)
+
+    def get_storage(self) -> Storage:
+        if self._storage is None:
+            self._storage = Storage()  # 第一次用到時才開啟 data/popo.db
+        return self._storage
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -108,6 +141,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         path = self._path()
         if self._is_admin_api(path):
             self._admin_api("GET", path)
+        elif path == "/api/risk/current":
+            self._service(self.server.risk.current)
         elif path == "/api" or path.startswith("/api/"):
             self._error(404, "not_found")
         else:
@@ -115,7 +150,16 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self._path()
-        if path == ADMIN_API + "/login":
+        if path == "/api/diet-records":
+            ok, payload = self._read_json()
+            if not ok:
+                self._error(400, "bad_request")
+                return
+            self._service(lambda: self.server.risk.create(payload))
+        elif path == "/api/risk/retry":
+            self._discard_body()
+            self._service(self.server.risk.retry)
+        elif path == ADMIN_API + "/login":
             self._login()
         elif self._is_admin_api(path):
             self._admin_api("POST", path)
@@ -130,6 +174,18 @@ class RequestHandler(BaseHTTPRequestHandler):
             length = 0
         if length > 0:
             self.rfile.read(length)
+
+    def _read_json(self) -> tuple:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            return True, json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return False, None
+
+    def _service(self, call: Callable[[], tuple]) -> None:
+        with self.server.lock:
+            status, data = call()
+        self._json(status, data)
 
     def _method_not_allowed(self) -> None:
         self._discard_body()
@@ -191,14 +247,25 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._send(200, content_type, file.read_bytes())
 
 
-def create_server(host: str, port: int, static_dir: Optional[Path] = None) -> AppServer:
-    return AppServer((host, port), STATIC_DIR if static_dir is None else static_dir)
+def create_server(
+    host: str,
+    port: int,
+    static_dir: Optional[Path] = None,
+    storage: Optional[Storage] = None,
+    model_dir: Optional[Path] = None,
+    clock: Optional[Callable[[], datetime]] = None,
+) -> AppServer:
+    return AppServer(
+        (host, port), STATIC_DIR if static_dir is None else static_dir, storage=storage, model_dir=model_dir, clock=clock
+    )
 
 
 def main() -> None:
     host, port = server_address()
     httpd = create_server(host, port)
     print(f"伺服器已啟動：http://{host}:{port}/（後台：/admin/）")
+    if httpd.model is None:
+        print("提醒：找不到模型檔（data/model/），風險計算會一律失敗；請先執行 python -m devtools.train")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

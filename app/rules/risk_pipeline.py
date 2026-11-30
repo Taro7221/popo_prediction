@@ -69,6 +69,25 @@ class MealComputation:
         self.retries_used = 0
         self.status = NOT_STARTED
 
+    @classmethod
+    def resume(
+        cls,
+        meal_time: datetime,
+        submitted_at: datetime,
+        model: Callable[[], float],
+        h0: float,
+        clock: Callable[[], datetime],
+        t_high: Optional[float],
+        status: str,
+        retries_used: int,
+    ) -> "MealComputation":
+        """依資料庫的紀錄還原狀態（已經 start 過；D-101）。"""
+        computation = cls(meal_time, submitted_at, model, h0, clock, t_high)
+        computation._started = True
+        computation.status = status
+        computation.retries_used = retries_used
+        return computation
+
     # ---- 觸發 ----
     def start(self, active_first_notified_at: Optional[datetime] = None) -> Outcome:
         if self._started:

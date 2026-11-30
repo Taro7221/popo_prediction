@@ -1077,3 +1077,24 @@
 ### 尚未處理
 - T-45：測試（`tests/test_risk_api.py`）已寫、尚未實作，這次沒有 commit。
 - T-60：等使用者提供 `content/ui-text.zh-TW.json` 缺少的文字（欄位分隔符號、飲水量小數提示、日誌時間格式、建立長者畫面）。
+
+## 2026-11-30｜T-45：飲食紀錄與風險 API（接上真正的模型）
+
+### 使用者請我做的事
+- 實作 T-45 到全部測試通過；打勾、寫 DEVLOG、commit、push。（測試與規格 D-101 已在先前寫好並確認。）
+
+### 我產出的東西
+- `app/storage.py`（R11）：新增 `diet_records`（照顧者填的飲水量與補值分開存）、`computations`（每一次計算一筆）兩張表，同樣有擋 UPDATE／DELETE 的觸發器；方法 `add_diet_record`、`list_diet_records`、`add_computation`、`list_computations`。既有資料庫第一次開啟時會自動補上新表（`CREATE TABLE IF NOT EXISTS`）。
+- `app/rules/risk_pipeline.py`（R10）：新增 `MealComputation.resume`，依資料庫紀錄還原重算狀態。
+- `app/risk_service.py`（新增）：串起 R1 → R11 → R2 → M2 → R10（R4～R7）→ R11；送出時間用伺服器時鐘；高風險時新增或沿用通知；沒有模型時計算一律失敗。
+- `app/server.py`（R20）：`POST /api/diet-records`、`GET /api/risk/current`、`POST /api/risk/retry`；`create_server` 新增 `storage`、`model_dir`、`clock`（皆可省略）；資料庫第一次用到時才開啟；資料寫入的請求一次處理一個；啟動時找不到模型會在終端機提醒。
+
+### 驗證
+- 實作前：`tests/test_risk_api.py` 22 項中 21 項錯誤（尚未實作），1 項（設定檔 T_high）通過。
+- 實作後：`tests.test_risk_api` 22 項通過；全部 Python 測試 408 項通過；`npm test` 21 項通過。
+- 實作前記錄 SHA-256，確認 `test_risk_api.py`、`test_server.py`、`test_storage.py`、`test_risk_pipeline.py` 都沒有被修改。
+- 用 T-56 訓練好的真正模型與暫存資料庫實際呼叫：07:30 早餐（纖維多、刺激性多、喝 600 c.c.）→ 22%、高風險、新增通知；07:35 一餐（纖維少、油脂多、飲水留空 → 補 500）→ 2%、低風險。
+
+### 尚未處理
+- T-46：建立長者、排便日誌、按鈕紀錄、通知回報、每日失禁、`GET /api/ui` 的 API。
+- T-63：後台接上計算紀錄與模型效能。
