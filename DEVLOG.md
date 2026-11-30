@@ -559,3 +559,38 @@
 - 後台 API 實際用憑證擋下未登入的呼叫（TC-R18-06 HTTP 層），在 T-44 測試。
 - 前端沒有後台入口（TC-R18-08）在 T-62 測試。
 - 憑證不過期、輸錯不鎖定只適合本機原型；正式版須加鎖定並更換 PIN（D-065、D-081）。
+
+## 2026-11-30｜T-44：R20 API 伺服器（骨架）
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_server.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-082）
+- T-44 **先做骨架**：啟動伺服器、提供前端與後台頁面、後台登入 API、後台 API 未登入就擋下；各功能的 API 在對應任務加入，NFR-01 整體驗收移到 T-71。
+- 只聽 **127.0.0.1:8000**（設定檔 `server.host`、`server.port`）。
+- 後台憑證放在 **HttpOnly Cookie**（`admin_token`；SameSite=Strict；Path=/api/admin；不設期限）。
+- 路徑與錯誤回應照建議的規則：前端 `/`、後台 `/admin/`、API `/api/`、後台 API `/api/admin/`；回應一律 JSON；400／401／404；不得讀取 `app/static/` 以外的檔案。
+
+### 我產出的東西
+- `decisions.md` D-082；`test-cases.md` 新增 11.5b 節 TC-R20-01～14；`design.md` R20、`tasks.md` T-44／T-71 同步更新。
+- `tests/test_settings.py`：加入 `server.host`、`server.port`（該測試要求設定檔每個參數都列出）。
+- `config/settings.json`：新增 `server.host`＝127.0.0.1、`server.port`＝8000（D-082）。
+- `tests/test_server.py`：17 項（TC-R20-01～14、TC-R18-06 HTTP 層；另加 PIN 比對沿用 R18、預設靜態資料夾）。測試在暫存資料夾放假的編譯產出，以埠號 0 啟動，不依賴 `npm run build`。
+- `app/server.py`：
+  - `server_address()`：讀設定檔。
+  - `create_server(host, port, static_dir=None)`：`ThreadingHTTPServer`，每次建立都有新的 `AdminSessions`（重開即登出）。
+  - 靜態檔案：先解開網址編碼，再擋下反斜線、`.`／`..` 片段，最後確認實際路徑仍在 `static_dir` 內；內容類型用自訂對照表（不依 Windows 登錄檔）。
+  - 後台 API 先檢查 Cookie 再比對路徑；`POST /api/admin/login`、`GET /api/admin/session`。
+  - 啟動方式：`python -m app.server`。
+
+### 驗證
+- 實作前：`test_server` 17 項全部失敗（尚未實作）；`test_settings` 因設定檔沒有 `server.*` 而失敗 1 項、錯誤 2 項。
+- 實作後：`test_server` 17 項、`test_settings` 13 項通過；全部 Python 測試 169 項通過；`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_server.py`、`tests/test_settings.py` 在實作前後沒有被修改。
+- 另外用實際編譯產出（`npm run build` 後的 `app/static/`）手動確認 `/`、`/admin/` 都回 200。
+
+### 尚未處理
+- 各功能的 API（飲食紀錄、排便日誌、風險、通知回報、後台四項內容）在 T-30 之後的對應任務加入。
+- 沒有登出 API（D-082 限制）。
+- 測試時伺服器的存取紀錄會印在終端機上；每個伺服器測試關閉時約等 0.5 秒（`serve_forever` 的輪詢間隔）。

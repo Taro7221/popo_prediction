@@ -1,0 +1,195 @@
+"""R20 API 伺服器骨架（NFR-01、FR-12）。
+
+規則來源：
+- D-059：Python 標準函式庫 http.server。
+- D-066：提供 app/static/ 內編譯後的前端與後台頁面。
+- D-081：後台登入狀態存在記憶體；每建立一次伺服器就清空。
+- D-082：
+  - 只聽設定檔 server.host、server.port（127.0.0.1:8000）。
+  - 前端 /、後台 /admin/（/admin 也是）；其他靜態檔案依 static_dir 內的相對路徑；
+    不得讀取 static_dir 以外的檔案，一律 404。
+  - API 在 /api/，後台 API 在 /api/admin/；回應一律 JSON，錯誤為 {"error": 代碼}。
+  - POST /api/admin/login：PIN 正確 200 並設定 Cookie admin_token
+    （HttpOnly、SameSite=Strict、Path=/api/admin、不設期限）；PIN 錯 401；格式錯 400。
+  - GET /api/admin/session：已登入 200 {"logged_in": true}。
+  - /api/admin/ 底下：先檢查登入（未登入 401），已登入但路徑不存在 404。
+
+各功能的 API 在對應任務（T-30 之後）加入。
+啟動：python -m app.server
+"""
+
+import json
+from http.cookies import CookieError, SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Optional
+from urllib.parse import unquote, urlsplit
+
+from app.admin_auth import AdminSessions
+from app.config import load_settings
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+COOKIE_NAME = "admin_token"
+ADMIN_API = "/api/admin"
+
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+}
+
+PAGES = {
+    "/": Path("app") / "index.html",
+    "/admin": Path("admin") / "index.html",
+    "/admin/": Path("admin") / "index.html",
+}
+
+
+def server_address() -> tuple[str, int]:
+    settings = load_settings()
+    return settings.get("server.host"), settings.get("server.port")
+
+
+class AppServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int], static_dir: Path):
+        super().__init__(address, RequestHandler)
+        self.static_dir = Path(static_dir).resolve()
+        self.sessions = AdminSessions()  # D-081：重開即清空
+
+
+class RequestHandler(BaseHTTPRequestHandler):
+    server: AppServer
+
+    # ---- 回應 ----
+    def _send(self, status: int, content_type: str, body: bytes, headers: Optional[dict] = None) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, status: int, data: Any, headers: Optional[dict] = None) -> None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self._send(status, CONTENT_TYPES[".json"], body, headers)
+
+    def _error(self, status: int, code: str) -> None:
+        self._json(status, {"error": code})
+
+    # ---- 路徑 ----
+    def _path(self) -> str:
+        return urlsplit(self.path).path
+
+    def _is_admin_api(self, path: str) -> bool:
+        return path == ADMIN_API or path.startswith(ADMIN_API + "/")
+
+    def _token(self) -> Optional[str]:
+        header = self.headers.get("Cookie")
+        if not header:
+            return None
+        try:
+            cookie = SimpleCookie(header)
+        except CookieError:
+            return None
+        morsel = cookie.get(COOKIE_NAME)
+        return morsel.value if morsel else None
+
+    # ---- 方法 ----
+    def do_GET(self) -> None:
+        path = self._path()
+        if self._is_admin_api(path):
+            self._admin_api("GET", path)
+        elif path == "/api" or path.startswith("/api/"):
+            self._error(404, "not_found")
+        else:
+            self._static(path)
+
+    def do_POST(self) -> None:
+        path = self._path()
+        if path == ADMIN_API + "/login":
+            self._login()
+        elif self._is_admin_api(path):
+            self._admin_api("POST", path)
+        else:
+            self._error(404, "not_found")
+
+    # ---- 後台 API ----
+    def _admin_api(self, method: str, path: str) -> None:
+        if not self.server.sessions.is_authorized(self._token()):
+            self._error(401, "unauthorized")  # 先檢查登入，不透露路徑是否存在
+            return
+        if method == "GET" and path == ADMIN_API + "/session":
+            self._json(200, {"logged_in": True})
+            return
+        self._error(404, "not_found")
+
+    def _login(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._error(400, "bad_request")
+            return
+        if not isinstance(data, dict) or "pin" not in data:
+            self._error(400, "bad_request")
+            return
+        token = self.server.sessions.login(data["pin"])
+        if token is None:
+            self._error(401, "wrong_pin")
+            return
+        cookie = f"{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path={ADMIN_API}"
+        self._json(200, {"ok": True}, headers={"Set-Cookie": cookie})
+
+    # ---- 靜態檔案 ----
+    def _resolve_static(self, path: str) -> Optional[Path]:
+        root = self.server.static_dir
+        if path in PAGES:
+            relative = PAGES[path]
+        else:
+            decoded = unquote(path)
+            if "\\" in decoded or "\x00" in decoded:
+                return None
+            parts = [p for p in decoded.split("/") if p]
+            if not parts or any(p in (".", "..") for p in parts):
+                return None
+            relative = Path(*parts)
+        candidate = (root / relative).resolve()
+        if not candidate.is_relative_to(root) or not candidate.is_file():
+            return None
+        return candidate
+
+    def _static(self, path: str) -> None:
+        file = self._resolve_static(path)
+        if file is None:
+            self._error(404, "not_found")
+            return
+        content_type = CONTENT_TYPES.get(file.suffix.lower(), "application/octet-stream")
+        self._send(200, content_type, file.read_bytes())
+
+
+def create_server(host: str, port: int, static_dir: Optional[Path] = None) -> AppServer:
+    return AppServer((host, port), STATIC_DIR if static_dir is None else static_dir)
+
+
+def main() -> None:
+    host, port = server_address()
+    httpd = create_server(host, port)
+    print(f"伺服器已啟動：http://{host}:{port}/（後台：/admin/）")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()

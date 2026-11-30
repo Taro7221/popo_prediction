@@ -1,6 +1,6 @@
 # test-cases.md — 測試案例
 
-- 依據：`requirements.md`、`decisions.md`（D-001～D-068；R3 另依 D-074；R8 另依 D-075；R9 另依 D-076；R7 另依 D-077；R4 另依 D-078；R5 另依 D-079；R17 另依 D-080；R18 另依 D-081）、`design.md` v2（模組 R1～R20、M1～M2、F1～F2）。
+- 依據：`requirements.md`、`decisions.md`（D-001～D-068；R3 另依 D-074；R8 另依 D-075；R9 另依 D-076；R7 另依 D-077；R4 另依 D-078；R5 另依 D-079；R17 另依 D-080；R18 另依 D-081；R20 另依 D-082）、`design.md` v2（模組 R1～R20、M1～M2、F1～F2）。
 - v2 變更：依 D-031～D-068 更新預期結果；新增模型監控、後台、前端案例（第 11.4～11.7 節）。
 - 案例編號 `TC-模組-序號`；第一個案例為 `TC-000`。
 - 「預期結果」只引用規格與決策。規格與決策沒寫的地方，預期結果寫「**待確認（TQ-xx）**」，彙整於第 12 節，不自行假設。
@@ -368,6 +368,26 @@
 | TC-R18-11 | 資料異常 | 帶著不存在的憑證呼叫後台 API | 拒絕（D-081） |
 | TC-R18-12 | 一般 | 登入後伺服器重開，用舊憑證呼叫 | 拒絕，要重新登入（D-081） |
 | TC-R18-13 | 一般 | 設定檔的 PIN 改成別的數字 | 新 PIN 可以進入，0000 不能進入（D-073） |
+
+### 11.5b API 伺服器（R20、NFR-01、D-082）
+| 編號 | 類型 | 輸入 | 預期結果 |
+|---|---|---|---|
+| TC-R20-01 | 一般 | 沒有登入，`GET /` | 200，前端頁面（前端不需登入，AC-FR-12.3） |
+| TC-R20-02 | 一般 | 沒有登入，`GET /admin/`、`GET /admin` | 200，後台頁面（登入在頁面上進行） |
+| TC-R20-03 | 一般 | `GET /assets/` 底下的 JS、CSS | 200，內容類型正確 |
+| TC-R20-04 | 資料缺漏 | 不存在的檔案 | 404 |
+| TC-R20-05 | 資料異常 | `/../config/settings.json`、`/assets/%2e%2e/%2e%2e/config/settings.json` | 404，不得回傳設定檔內容 |
+| TC-R20-06 | 一般 | `POST /api/admin/login`，PIN 正確 | 200；Cookie `admin_token` 帶 HttpOnly、SameSite=Strict、Path=/api/admin |
+| TC-R20-07 | 差一點 | PIN 錯（0001） | 401 `wrong_pin`，不設定 Cookie |
+| TC-R20-08 | 資料異常 | 內容不是 JSON、沒有 pin 欄位 | 400 `bad_request` |
+| TC-R20-09 | 一般 | 登入後帶 Cookie 呼叫 `GET /api/admin/session` | 200 `{"logged_in": true}` |
+| TC-R20-10 | 資料異常 | 帶偽造的 Cookie | 401 `unauthorized` |
+| TC-R20-11 | 資料異常 | `/api/admin/` 底下不存在的路徑 | 未登入 401；已登入 404 |
+| TC-R20-12 | 資料缺漏 | `/api/` 底下不存在的路徑 | 404 `not_found` |
+| TC-R20-13 | 一般 | 啟動位址 | 讀自設定檔：127.0.0.1、8000 |
+| TC-R20-14 | 一般 | 伺服器重開後用舊 Cookie | 401（D-081） |
+
+TC-R18-06 的 HTTP 層：沒有 Cookie 呼叫 `GET /api/admin/session` → 401 `unauthorized`。
 
 ### 11.6 後台內容（R19、FR-12、D-067）
 | 編號 | 類型 | 檢查 | 預期結果 |
