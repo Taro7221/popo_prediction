@@ -51,7 +51,8 @@
   },
   "incontinence": {
     "baseline_days": { "value": 14, "source": "D-058" },
-    "followup_days": { "value": 14, "source": "D-058" }
+    "followup_days": { "value": 14, "source": "D-058" },
+    "target_reduction": { "value": 0.3, "source": "REQ-1-07" }
   },
   "training": {
     "seed": { "value": 42, "source": "D-073" },

@@ -39,6 +39,7 @@ DECIDED = [
     ("split.ratios", [0.7, 0.15, 0.15], "D-044"),
     ("incontinence.baseline_days", 14, "D-058"),
     ("incontinence.followup_days", 14, "D-058"),
+    ("incontinence.target_reduction", 0.3, "REQ-1-07"),
     ("training.seed", 42, "D-073"),
     ("server.host", "127.0.0.1", "D-082"),
     ("server.port", 8000, "D-082"),
