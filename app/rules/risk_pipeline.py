@@ -88,6 +88,24 @@ class MealComputation:
         computation.retries_used = retries_used
         return computation
 
+    @classmethod
+    def interrupted(
+        cls,
+        meal_time: datetime,
+        submitted_at: datetime,
+        model: Callable[[], float],
+        h0: float,
+        clock: Callable[[], datetime],
+        t_high: Optional[float],
+    ) -> "MealComputation":
+        """飲食紀錄已存、卻沒有任何計算紀錄（兩次寫入之間中斷；D-109）。
+
+        補登已超過時間 → 不計算（D-049、D-091）；其他 → 視為第一次計算失敗，尚未重試（D-028、D-053）。
+        """
+        computation = cls(meal_time, submitted_at, model, h0, clock, t_high)
+        late = submitted_at >= meal_time + computation._late_limit
+        return cls.resume(meal_time, submitted_at, model, h0, clock, t_high, NOT_COMPUTED if late else FAILED, 0)
+
     # ---- 觸發 ----
     def start(self, active_first_notified_at: Optional[datetime] = None) -> Outcome:
         if self._started:

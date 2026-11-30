@@ -17,7 +17,7 @@ from app.model.deepsurv import encode_features, predict
 from app.rules.diet_record import validate_diet_record
 from app.rules.notification import NEW_NOTIFICATION, REUSE, scheduled_times
 from app.rules.risk_level import percent_text
-from app.rules.risk_pipeline import NOT_COMPUTED, MealComputation, RetryNotAllowed
+from app.rules.risk_pipeline import FAILED, NOT_COMPUTED, UNAVAILABLE_MESSAGE, MealComputation, RetryNotAllowed
 from app.rules.water_imputation import water_feature
 from app.storage import Storage
 
@@ -122,6 +122,18 @@ class RiskService:
 
     def _restore(self, record: dict) -> tuple:
         computations = self._storage().list_computations(record["id"])
+        if not computations:
+            # D-109：計算中斷，沒有計算紀錄；依 R10 還原，不補寫紀錄
+            restored = MealComputation.interrupted(
+                record["meal_time"], record["submitted_at"], self._model_for(self._features(record)),
+                self._h0, self._clock, self._t_high(),
+            )
+            last = {
+                "status": restored.status, "probability": None, "level": None, "window_start": None,
+                "window_end": None, "notification_id": None,
+                "message": UNAVAILABLE_MESSAGE if restored.status == FAILED else None,
+            }
+            return restored, last
         last = computations[-1]
         restored = MealComputation.resume(
             record["meal_time"], record["submitted_at"], self._model_for(self._features(record)),

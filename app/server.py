@@ -26,6 +26,7 @@
 import json
 import re
 import threading
+import traceback
 from datetime import datetime
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -150,7 +151,24 @@ class RequestHandler(BaseHTTPRequestHandler):
         return morsel.value if morsel else None
 
     # ---- 方法 ----
+    def _safely(self, handler: Callable[[], None]) -> None:
+        """非預期錯誤：記到 log，回 500 server_error，不中斷連線（D-109）。"""
+        try:
+            handler()
+        except Exception:
+            self.log_error("非預期錯誤：%s %s\n%s", self.command, self.path, traceback.format_exc())
+            try:
+                self._error(500, "server_error")
+            except Exception:
+                pass
+
     def do_GET(self) -> None:
+        self._safely(self._get)
+
+    def do_POST(self) -> None:
+        self._safely(self._post)
+
+    def _get(self) -> None:
         path = self._path()
         if self._is_admin_api(path):
             self._admin_api("GET", path)
@@ -173,7 +191,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         else:
             self._static(path)
 
-    def do_POST(self) -> None:
+    def _post(self) -> None:
         path = self._path()
         if path == "/api/diet-records":
             ok, payload = self._read_json()
