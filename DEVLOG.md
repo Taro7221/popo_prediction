@@ -1186,3 +1186,26 @@
 
 ### 尚未處理
 - T-61（等 T-72 選出通知圖案與文字）、T-70～T-72。
+
+## 2026-11-30｜T-70：邊界規則測試 B1～B6
+
+### 使用者請我做的事
+- push T-63；做 T-70。
+
+### 我產出的東西
+- `test-cases.md`：新增 11.5e 節 TC-B1～B6，寫明每條規則怎麼檢查。
+- `tests/test_boundaries.py`：15 項，檢查程式碼結構：
+  - B1：M2 不 import 資料庫、R 模組、伺服器、網路；只有 `risk_service` 與 `server` 使用 M2；`predict` 回傳一個數字。
+  - B2：R11 沒有修改刪除方法、每張表都有擋 UPDATE／DELETE 的觸發器；補值另存一欄；計算紀錄不存 r；R10 中 r 只交給 `convert`（R4）與 `check_output`（R5）。
+  - B3：`app/` 中只有 R10 呼叫 R4 換算，且 R10 呼叫 R5；只有 `risk_service` 呼叫 `predict`。
+  - B4：`app/`、`devtools/` 沒有生成式 AI 或對外連線的函式庫；等級、通知時間、標籤、統計、監控、檢查等函式只定義在 `app/rules/`。
+  - B5：`frontend/app/`、`frontend/admin/` 只呼叫 `/api/` 開頭的網址、沒有外部網址；程式中沒有設定檔裡的規則數值。
+  - B6：後台只呼叫 `/api/admin/`；`/api/admin/summary` 的輸出沒有稱呼與任何編號欄位。
+
+### 驗證
+- 這是只寫測試的任務；15 項第一次執行就全部通過（程式本來就遵守邊界）。
+- 為了確認測試抓得到違規，暫時在 `app/model/deepsurv.py` 加 `import sqlite3`、在 `frontend/admin/admin.ts` 加呼叫 `/api/bowel-logs` 與數值 2000、在 `app/admin_service.py` 定義 `risk_level`：B1、B4、B5、B6 對應的 4 項都失敗；之後還原三個檔案，再跑一次全部通過。
+- 全部 Python 測試通過。
+
+### 尚未處理
+- T-61、T-71、T-72。
