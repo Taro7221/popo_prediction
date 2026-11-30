@@ -67,7 +67,7 @@
 | [x] | T-56 以正式參數執行 `python -m devtools.train`，產生 `data/simulated/` 與 `data/model/` | — | — | —（D-095；W0 決定後須重訓，D-092） |
 | [x] | T-53 R16 評估 | `test_evaluate.py` | TC-R16-01～07 | —（D-086） |
 | [x] | T-54 R15 門檻搜尋程式 | `test_threshold_search.py` | TC-R15-01～07 | —（D-088） |
-| [ ] | T-55 以 T-56 的模型在驗證集執行 R15，產出 `T_high`，寫入 `decisions.md` 與設定檔 `risk.t_high` | — | — | T-56 |
+| [x] | T-55 以 T-56 的模型在驗證集執行 R15，產出 `T_high`，寫入 `decisions.md` 與設定檔 `risk.t_high` | `test_select_threshold.py` | — | —（D-096：模型未達標） |
 
 ---
 
