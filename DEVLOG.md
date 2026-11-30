@@ -123,3 +123,23 @@
 
 ### 尚未處理
 - 使用者確認建議方案後，寫入 `decisions.md`（D-031 起）。
+
+## 2026-11-30｜階段六：採用建議方案
+
+### 使用者請我做的事
+- `pending-items.md` 的建議方案「全部採用」。
+- 新增指示：為了更好的 UI／UX，前端介面與後台監測畫面可使用 JavaScript、TypeScript、CSS、Tailwind 等前端技術。
+
+### 我產出的東西
+- `decisions.md`：新增 D-031～D-064（34 筆），更新「決策中仍待確認的項目」為 13 項。
+- `requirements.md`：依 D-031 改為只引用 D 編號；刪除 AC-FR-04.3；FR-10 移入 MVP 並補上 AC-FR-10.1～10.3；AC-FR-06.3 改為人工審查；新增 NFR-07、Q-30；待釐清事項表加上「決策」欄。
+- `scripts/add_decisions_031.py`、`scripts/apply_decisions_to_requirements.py`：產生上述修改的程式。
+
+### 使用者做的修改與決定
+- 採用 A-01～A-14、B-01～B-20、C 組做法、D 組延後項目、DQ-01／DQ-02。
+- D-064：前端可使用 JS／TS／CSS／Tailwind（修正原本「只有 Python」的前提）。
+
+### 尚未處理
+- D-064 待確認：TypeScript／Tailwind 的編譯工具；後台監測畫面的內容、使用者、是否在 MVP 內（可能和 D-019、FR-09 衝突）。
+- `design.md`、`test-cases.md` 尚未依 D-031～D-064 更新（DQ、TQ 的預期結果）。
+- `tasks.md` 尚未建立。
