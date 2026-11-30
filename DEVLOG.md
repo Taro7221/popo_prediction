@@ -777,3 +777,27 @@
 ### 尚未處理
 - T-63：四個區塊的資料顯示（等 T-40、T-43、T-55）。
 - 沒有登出按鈕（D-082 沒有登出 API）。
+
+## 2026-11-30｜T-39：R6 風險等級與顯示
+
+### 使用者請我做的事
+1. DQ-10 照設計提案；先只寫 `tests/test_risk_level.py`，跑一次後停下來。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-090）
+- DQ-10 採用設計提案：換算用浮點數，顯示前轉成 `Decimal` 再一般四捨五入。
+- 我補充的實作細節：先取浮點數的最短十進位表示（`repr`）再轉 `Decimal`；直接 `Decimal(0.695)` 是 0.69499999…，會顯示 69%，不符合 TC-R6-06。
+
+### 我產出的東西
+- `decisions.md` D-090；`design.md` DQ-10 移到已決定、9.2 節清空；`tasks.md` T-39 解除阻塞、阻塞清單移除 DQ-10；`test-cases.md` TC-R6-06 改引 D-090。
+- `tests/test_risk_level.py`：15 項（TC-R6-01～08，另加 7 項：略低於 T_low、0 與 1、T_low 比例讀自設定檔、T_high 讀設定檔（未決定時報錯）、一般四捨五入 72.5→73／70.5→71／0.5→1、邊界 0／100、經計算略小於 .5 的值捨去）。
+- `app/rules/risk_level.py`：`risk_level`、`percent_text`、`display`。等級以浮點數實際值比較；百分比用 `Decimal(repr(p)) × 100` 以 `ROUND_HALF_UP` 取整數。
+
+### 驗證
+- 實作前：15 項全部失敗（尚未實作）。
+- 實作後：`tests.test_risk_level` 15 項通過；全部 Python 測試 269 項通過；`npm test` 21 項通過。
+- 以 SHA-256 確認 `tests/test_risk_level.py` 在實作前後沒有被修改。
+
+### 尚未處理
+- 實際的 T_high 由 T-55 產出；在那之前，不傳門檻呼叫 R6 會報錯（D-073）。
+- 等級與百分比在畫面上的排列屬於 T-61。
