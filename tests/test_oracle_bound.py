@@ -1,4 +1,4 @@
-"""T-75：理論上限分析（devtools/oracle_bound.py；D-113）。
+"""T-77：理論上限分析（devtools/oracle_bound.py；D-118）。
 
 本測試同時定義的介面：
 - oracle_probability(hazard, meal_minute, next_meal_minute, window, last_event_minute=None, refractory=0) -> float

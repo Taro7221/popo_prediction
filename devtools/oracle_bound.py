@@ -1,4 +1,4 @@
-"""T-75：理論上限分析（開發工具；D-113）。
+"""T-77：理論上限分析（開發工具；D-118）。
 
 以模擬器真正的每分鐘排便機率，算出每一餐「30 分鐘內排便」的機率，在測試集上執行 R15，
 得到 Precision、Recall 的上限。只讀取 data/simulated，不改模擬參數、不改模型、不寫入任何檔案。
@@ -164,7 +164,7 @@ def run(data_dir) -> dict:
 
 
 def main(argv=None) -> None:
-    parser = argparse.ArgumentParser(description="理論上限分析（D-113）")
+    parser = argparse.ArgumentParser(description="理論上限分析（D-118）")
     parser.add_argument("data_dir", nargs="?", default=None)
     args = parser.parse_args(argv)
     data_dir = args.data_dir or PROJECT_DIR / load_settings().get("storage.simulated_dir")
