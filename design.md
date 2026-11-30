@@ -80,7 +80,7 @@
 | 模組 | 檔案 | 職責 | 依據 |
 |---|---|---|---|
 | R13 模擬資料產生器 | `devtools/simulate.py` | 直接產生「進食時間→排便時間」配對；長期趨勢依 Balk et al.；餐後時間分布自訂；包含飲水量留空的資料；參數讀自設定檔 | NFR-03；D-011、D-034、D-062（參數待確認） |
-| R14 資料切分 | `devtools/split.py` | 依時間切分 70／15／15；同一時間點在同一集合 | D-021、D-044、D-056 |
+| R14 資料切分 | `devtools/split.py` | 每位長者的餐次依時間切分 70／15／15，訓練、驗證各自無條件捨去、餘數給測試；同一時間點整組放到較早的集合 | D-021、D-044、D-056、D-085 |
 | R15 門檻搜尋 | `devtools/threshold_search.py` | 找 T_high；多個符合選 Recall 最高；都不到 Precision 70% 選 Precision 最高並記 DEVLOG | D-012、D-041、D-042 |
 | R16 評估 | `devtools/evaluate.py` | 以餐次計算 Recall、Precision；沒有高風險判定視為未達標 | NFR-04；D-021、D-056 |
 
