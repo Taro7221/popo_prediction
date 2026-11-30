@@ -2,6 +2,9 @@
   "admin": {
     "pin": { "value": "0000", "source": "D-065" }
   },
+  "storage": {
+    "db_path": { "value": "data/popo.db", "source": "D-087" }
+  },
   "server": {
     "host": { "value": "127.0.0.1", "source": "D-082" },
     "port": { "value": 8000, "source": "D-082" }

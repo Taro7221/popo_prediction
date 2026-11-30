@@ -683,3 +683,38 @@
 - 實作前：12 項全部失敗（尚未實作）。
 - 實作後：`tests.test_evaluate` 12 項通過；全部 Python 測試 222 項通過；`npm test` 7 項通過。
 - 以 SHA-256 確認 `tests/test_evaluate.py` 在實作前後沒有被修改。
+
+## 2026-11-30｜T-30：R11 資料存取
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_storage.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-087）
+- 資料庫為 `data/popo.db`（設定檔 `storage.db_path`），`data/` 不進版本庫。
+- 先做骨架＋欄位已定的資料表（長者、排便日誌、通知、按鈕紀錄、回報）；飲食紀錄、風險結果在 T-31、T-40 加入。
+- 伺服器收到 PUT、PATCH、DELETE 一律回 405 `method_not_allowed`。
+- 長者存編號、**稱呼**（使用者選擇）、建立時間；後台不輸出稱呼。
+
+### 我產出的東西
+- `decisions.md` D-087；`test-cases.md` 新增 TC-R11-03～07、更新 TC-R11-01～02 與 TC-R1-24；`design.md` R11、`tasks.md` T-30／T-60 同步更新（TC-R1-23 移到 T-60）。
+- `tests/test_settings.py` 加入 `storage.db_path`；`config/settings.json` 新增該參數；`.gitignore` 加入 `data/`。
+- `tests/test_storage.py`：19 項（TC-R11-01～07、TC-R1-24，另加：自動建立資料夾與資料表、重開後資料仍在、最早的按鈕時間、時區保留、沒有時區報錯、沒有修改／刪除方法、找不到通知、錯誤共用基底類別）。
+- `app/storage.py`：
+  - 5 張資料表；每張都有 BEFORE UPDATE／DELETE 觸發器；長者表有「只能一位」的觸發器；回報表 `notification_id` 為 UNIQUE；開啟外鍵檢查。
+  - 程式先檢查（第二位長者、沒有長者、重複回報、找不到通知），資料庫限制作為第二層。
+  - 每次操作開一個連線、用完就關，供多執行緒伺服器使用。
+- `app/server.py`：PUT、PATCH、DELETE 回 405；回應前先讀完請求內容。
+
+### 實作時遇到的問題
+- PUT 帶有內容時，伺服器沒讀完內容就回應並關閉連線，Windows 會中止連線（WinError 10053），測試端收不到回應。改為先讀完請求內容再回 405。
+
+### 驗證
+- 實作前：`test_storage` 19 項全部失敗（尚未實作）；`test_settings` 因設定檔沒有 `storage.db_path` 失敗。
+- 實作後：`tests.test_storage` 19 項通過（連跑 3 次）；全部 Python 測試 241 項通過；`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_storage.py`、`tests/test_settings.py`、`tests/test_server.py` 在實作前後沒有被修改。
+- 測試只使用暫存資料夾，沒有建立 `data/popo.db`。
+
+### 尚未處理
+- 飲食紀錄、風險結果的資料表，以及既有資料庫加表時的升級方式（T-31、T-40）。
+- 各功能的 API 接上 R11（T-31 之後）。

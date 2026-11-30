@@ -13,6 +13,7 @@
     （HttpOnly、SameSite=Strict、Path=/api/admin、不設期限）；PIN 錯 401；格式錯 400。
   - GET /api/admin/session：已登入 200 {"logged_in": true}。
   - /api/admin/ 底下：先檢查登入（未登入 401），已登入但路徑不存在 404。
+- D-087：PUT、PATCH、DELETE（任何路徑）一律 405 {"error": "method_not_allowed"}。
 
 各功能的 API 在對應任務（T-30 之後）加入。
 啟動：python -m app.server
@@ -120,6 +121,21 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._admin_api("POST", path)
         else:
             self._error(404, "not_found")
+
+    def _discard_body(self) -> None:
+        """先讀完請求內容再回應；否則 Windows 會在關閉連線時中止連線。"""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length > 0:
+            self.rfile.read(length)
+
+    def _method_not_allowed(self) -> None:
+        self._discard_body()
+        self._error(405, "method_not_allowed")  # D-087：不提供修改、刪除
+
+    do_PUT = do_PATCH = do_DELETE = _method_not_allowed
 
     # ---- 後台 API ----
     def _admin_api(self, method: str, path: str) -> None:

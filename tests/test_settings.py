@@ -42,6 +42,7 @@ DECIDED = [
     ("training.seed", 42, "D-073"),
     ("server.host", "127.0.0.1", "D-082"),
     ("server.port", 8000, "D-082"),
+    ("storage.db_path", "data/popo.db", "D-087"),
 ]
 
 # 尚未決定的值：(鍵, 出處)
