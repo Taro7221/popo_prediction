@@ -1039,3 +1039,21 @@
 
 ### 尚未處理
 - T-45：飲食紀錄資料表、API，接上 R1、R2、R10 與模型（現在只剩這一項接線任務，前置任務都已完成）。
+
+## 2026-11-30｜T-13：前端文字、通知圖案、食物舉例草稿
+
+### 使用者請我做的事
+- 生成前端的文字、圖案、食物舉例，放進 GitHub。
+
+### 我產出的東西
+- `content/ui-text.zh-TW.json`：前端（F1）所有畫面文字；決策固定的文字照原文；數字一律用代入值。
+- `content/food-examples.json`：纖維、油脂、刺激性 × 多、適中、少，各 3 種食物與判斷提示。
+- `content/icons/`：通知候選 A（時鐘）、B（鈴鐺）、C（走路）與三類成分圖示，均為原創 SVG；已轉圖檢查。
+- `content/preview.html` 與 `scripts/build_content_preview.py`：給團隊審查用的預覽頁。
+- `content/README.md`、`decisions.md` D-100、`tasks.md`（T-13；T-60、T-61 阻塞解除）。
+
+### 補充
+- 原本放在 `content-draft` 分支並編為 D-097，但 `main` 已有新的 D-097（飲水量上限 U），因此改編為 D-100，直接加在最新的 `main` 上；`content-draft` 分支已不再使用。
+
+### 尚未處理
+- 食物舉例由另一位組員檢查；通知候選依 D-061 審查並選出一個（T-72）。

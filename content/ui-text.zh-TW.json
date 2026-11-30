@@ -1,0 +1,116 @@
+{
+  "_meta": {
+    "status": "草稿（D-100）：由 Claude 起草，待團隊審查",
+    "note": "「固定」標示的文字已由決策指定，不可改；{…} 為執行時代入的值"
+  },
+  "app": {
+    "title": "照護小幫手",
+    "nav_diet": "記錄飲食",
+    "nav_bowel": "記錄排便",
+    "nav_diary": "排便日誌",
+    "nav_risk": "目前狀況"
+  },
+  "diet_form": {
+    "title": "記錄這一餐",
+    "meal_time": "進食時間",
+    "fiber": "纖維",
+    "fat": "油脂",
+    "irritant": "刺激性",
+    "level_high": "多",
+    "level_mid": "適中",
+    "level_low": "少",
+    "water": "飲水量（毫升，可不填）",
+    "how_to_judge": "怎麼判斷？",
+    "mixed_meal_hint": "一餐有好幾樣菜時，看「吃最多的那一樣」來選",
+    "no_edit_notice": "送出後無法修改，請先確認內容",
+    "submit": "送出",
+    "saved": "已儲存"
+  },
+  "bowel_form": {
+    "title": "記錄排便",
+    "bowel_time": "排便時間",
+    "bristol": "大便型態",
+    "bristol_types": {
+      "1": "第 1 型：一顆顆硬球",
+      "2": "第 2 型：香腸狀，表面凹凸",
+      "3": "第 3 型：香腸狀，表面有裂痕",
+      "4": "第 4 型：像香蕉，表面光滑",
+      "5": "第 5 型：軟軟的塊狀，邊緣清楚",
+      "6": "第 6 型：糊狀，邊緣不規則",
+      "7": "第 7 型：水狀，沒有固體"
+    },
+    "incontinent": "是否失禁",
+    "yes": "是",
+    "no": "否",
+    "unrecorded": "長者自己去了，記不得細節（未記錄）",
+    "no_edit_notice": "送出後無法修改，請先確認內容",
+    "submit": "送出",
+    "saved": "已儲存"
+  },
+  "validation": {
+    "missing_fields": "請填寫：{fields}",
+    "water_not_positive": "飲水量必須大於 0 毫升；沒有喝水請留空",
+    "water_over_limit": "飲水量超過 {limit} 毫升，確定要送出嗎？",
+    "confirm_submit": "確定送出",
+    "go_back": "返回修改",
+    "future_time": "時間不能晚於現在",
+    "late_entry": "已超過進食後 {minutes} 分鐘，這一餐只儲存紀錄，不會計算提醒",
+    "second_elder": "這個系統只能記錄一位長者"
+  },
+  "diary": {
+    "title": "排便日誌",
+    "col_time": "時間",
+    "col_bristol": "型態",
+    "col_incontinent": "失禁",
+    "unrecorded_label": "未記錄",
+    "daily_incontinence": "失禁次數",
+    "today_incontinence": "今天失禁 {count} 次",
+    "page_info": "第 {page} 頁，共 {total} 頁",
+    "prev_page": "上一頁",
+    "next_page": "下一頁",
+    "empty": "目前還沒有排便紀錄。記錄後會顯示在這裡。"
+  },
+  "risk": {
+    "title": "未來 {minutes} 分鐘",
+    "probability": "排便機率 {percent}%",
+    "level_label": "風險",
+    "level_high": "高",
+    "level_mid": "中",
+    "level_low": "低",
+    "start_time": "從 {time} 進食開始計算",
+    "no_diet_record": "還沒有飲食紀錄。請先記錄這一餐，系統才能計算。",
+    "unavailable": "目前無法計算",
+    "retry": "重新計算",
+    "gave_up": "請改用原本的照顧方式",
+    "not_computed": "這一餐已超過計算時間，沒有提醒"
+  },
+  "notification": {
+    "candidates": {
+      "A": { "icon": "icons/notify-a-clock.svg", "text": "時間到了，起來動一動吧" },
+      "B": { "icon": "icons/notify-b-bell.svg", "text": "休息一下的時間到囉" },
+      "C": { "icon": "icons/notify-c-walk.svg", "text": "該起身走走了" }
+    },
+    "selected": null,
+    "acknowledge": "知道了",
+    "report": "回報結果"
+  },
+  "report": {
+    "title": "這次提醒的結果",
+    "options": [
+      "去了且有排便",
+      "去了但沒排便",
+      "沒去—長者拒絕",
+      "沒去—沒有便意",
+      "沒去—有排便",
+      "沒去—其他"
+    ],
+    "submit": "送出",
+    "no_option": "請選擇一個結果",
+    "already_reported": "這則提醒已經回報過了",
+    "saved": "已回報"
+  },
+  "errors": {
+    "unavailable": "無法連線，請稍後再試",
+    "method_not_allowed": "紀錄送出後無法修改或刪除"
+  }
+}
