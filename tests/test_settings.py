@@ -43,6 +43,12 @@ DECIDED = [
     ("server.host", "127.0.0.1", "D-082"),
     ("server.port", 8000, "D-082"),
     ("storage.db_path", "data/popo.db", "D-087"),
+    ("storage.simulated_dir", "data/simulated", "D-092"),
+    ("storage.model_dir", "data/model", "D-092"),
+    ("training.hidden_units", 16, "D-092"),
+    ("training.learning_rate", 0.01, "D-092"),
+    ("training.momentum", 0.9, "D-092"),
+    ("training.max_epochs", 1000, "D-092"),
 ]
 
 # 尚未決定的值：(鍵, 出處)

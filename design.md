@@ -60,7 +60,7 @@
 | 模組 | 檔案 | 職責 | 依據 |
 |---|---|---|---|
 | R1 飲食紀錄驗證 | `app/rules/diet_record.py` | 一次進食一筆；必填欄位與缺欄標示；等級三選一；飲水量 ≤ 0 擋下、> U 提醒；未來時間擋下；不提供修改刪除 | FR-01；D-001、D-002、D-003、D-035、D-045、D-047、D-048、D-029 |
-| R2 飲水量補值 | `app/rules/water_imputation.py` | 最近 N 天（含邊界）實際填寫值的平均；沒有則用 W0；補值另存 | D-004、D-046（W0 待確認） |
+| R2 飲水量補值 | `app/rules/water_imputation.py` | 進食時間往前 N 天（含剛好 N 天前、不含進食時間當下）實際填寫值的平均，不四捨五入；沒有則用 W0；補值另存 | D-004、D-046、D-092（W0 待確認） |
 | R3 排便日誌驗證 | `app/rules/bowel_log.py` | 一般紀錄三欄必填、缺欄標示；「未記錄」其他欄位不檢查、照存；Bristol 1～7；未來時間擋下 | FR-02；D-006、D-036、D-048、D-029、D-074 |
 | R4 機率換算 | `app/rules/probability.py` | Breslow 估計 H0(30)（訓練集＋驗證集、含第 30 分鐘、截斷算在觀察中）；H0 與 r → 進食時間起 30 分鐘內的機率；exp(r) 溢位時機率＝1 | FR-04；D-010、D-024、D-078 |
 | R5 模型輸出檢查 | `app/rules/output_check.py` | 格式、必須包含、不得出現（第 5 節） | FR-04、FR-05；D-009、D-028 |
@@ -88,8 +88,8 @@
 
 | 模組 | 檔案 | 職責 | 依據 |
 |---|---|---|---|
-| M1 DeepSurv 訓練 | `devtools/train.py` | PyTorch CPU；Cox partial log-likelihood；SGD；固定隨機種子；驗證集 loss 連續 K 個 epoch 沒下降就停止（K 待確認） | REQ-4-01；D-032、D-057、D-062 |
-| M2 DeepSurv 推論 | `app/model/deepsurv.py` | 輸入特徵，輸出相對風險評分；`model.eval()` | FR-04；D-033、D-057 |
+| M1 DeepSurv 訓練 | `devtools/train.py` | PyTorch CPU；Cox partial log-likelihood（Breslow 處理同時間點）；SGD（lr 0.01、momentum 0.9、整批）；固定隨機種子；最多 1000 epoch，驗證 loss 連續 K 個 epoch 沒下降就停止並還原最佳權重（K 待確認）；訓練時觀察時間在 30 分鐘截斷（D-093）；H0 用訓練＋驗證集；需要 W0 的餐次先排除；資料存 `data/simulated/`、模型存 `data/model/` | REQ-4-01；D-032、D-057、D-062、D-078、D-092、D-093 |
+| M2 DeepSurv 推論 | `app/model/deepsurv.py` | 12 個特徵（三類等級 one-hot、飲水量 ÷ 1000、進食時間 sin／cos）；1 層 16 個神經元、ReLU；輸出相對風險評分；`model.eval()` | FR-04；D-033、D-057、D-092 |
 
 ### 3.4 前端與後台畫面（TypeScript ＋ Tailwind）
 

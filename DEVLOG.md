@@ -829,3 +829,40 @@
 ### 尚未處理
 - T-45：飲食紀錄與風險結果資料表、API、接上真正的模型（等 T-31、T-32、T-52、T-55）。
 - 「還沒有飲食紀錄」的說明文字（D-062）。
+
+## 2026-11-30｜T-32：R2 飲水量補值；T-52：M1 DeepSurv 訓練程式、M2 推論
+
+### 使用者請我做的事
+1. 模擬資料存放在 `data/simulated`；做 T-52，先只寫測試。
+2. 確認後（「ok」）實作；全部通過後打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定
+- D-092：資料存 `data/simulated/`、模型存 `data/model/`；網路與訓練設定照建議（1 層 16 個神經元、SGD lr 0.01／momentum 0.9、整批、最多 1000 epoch、早停後還原最佳權重、Breslow）；12 個特徵（三類 one-hot、飲水量 ÷ 1000、進食時間 sin／cos）；先做 T-32，需要 W0 的餐次先排除；「未回報」不排除。
+- D-093（實作時發現後由使用者決定）：訓練時觀察時間在 30 分鐘截斷。
+
+### 我產出的東西
+- 文件：`decisions.md` D-092、D-093；`config/settings.json` 新增 `storage.simulated_dir`、`storage.model_dir`、`training.hidden_units／learning_rate／momentum／max_epochs`；`tests/test_settings.py` 同步；`test-cases.md` 新增 TC-R2-08～09；`design.md` R2、M1、M2；`tasks.md`。
+- `tests/test_water_imputation.py`：14 項（TC-R2-01～09；TC-R2-04、05 在 W0 未決定時確認會報錯）。
+- `app/rules/water_imputation.py`：`water_feature(meal_time, recorded_ml, history)`。
+- `tests/test_train.py`：28 項（特徵、網路、存讀檔、Cox 損失手算、早停、訓練資料、可重現、還原最佳權重、H0 只用訓練＋驗證、S-7 四項、S-8）。
+- `app/model/deepsurv.py`：`encode_features`、`DeepSurv`、`predict`、`save_model`、`load_model`。
+- `devtools/train.py`：`cox_loss`（以 logcumsumexp 計算，同時間點取整組的風險集合）、`EarlyStopping`、`build_rows`、`train_model`、`truncate`、`fit`、`run`。
+
+### 實作時遇到的問題
+- 第一次實作後 S-7 有兩項不通過：
+  - 油脂「多」：模型學到風險**較高**（＋0.30），但 30 分鐘內排便率只有 1.7%（少 7.7%）。原因：每餐追蹤到 180 分鐘時，油脂「多」的總排便率較高（49.8% vs 34.3%），Cox 比例風險模型表達不出「延後」。
+  - 早晨飲水 600 vs 200 c.c.：差距 0.0000。把 K 從 20 改成 100 結果相同（最佳 epoch 都是 224），不是早停太早。
+- 試跑「訓練時在 30 分鐘截斷」：油脂 −1.67、早晨飲水 ＋0.0065。經使用者同意採用（D-093），在 `fit` 中截斷；測試檔與模擬參數都沒改。
+- 用 heredoc 寫 Python 檔時 shell 引號出錯，改用寫檔工具。
+
+### 驗證
+- 實作前：`test_water_imputation` 14 項、`test_train` 28 項全部失敗（尚未實作）；`test_settings` 因參數在決策時已一併加入而直接通過。
+- 實作後：`test_water_imputation` 14 項、`test_train` 28 項通過（約 15 秒）；全部 Python 測試 331 項通過；`npm test` 21 項通過。
+- 以 SHA-256 確認三個測試檔在實作前後沒有被修改。
+- 測試沒有建立 `data/` 資料夾。
+
+### 尚未處理
+- `tasks.md`：原 T-52 的「實際訓練」另列 **T-56**（等 K 值，C-13）；T-55 改為依 T-56。
+- W0 決定後，TC-R2-04、05 會自動改為檢查實際值，且需要重訓（排除的餐次會加回）。
+- 早晨飲水效應學到的很小（D-093 已知限制）。
+- PyTorch 載入時有「找不到 NumPy」的警告，不影響結果（T-20 已記錄）。

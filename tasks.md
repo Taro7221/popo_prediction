@@ -40,7 +40,7 @@
 |---|---|---|---|---|
 | [x] | T-30 R11 資料存取 | `test_storage.py` | TC-R11-01～07、TC-R1-24 | —（D-087；TC-R1-23 為前端畫面，屬 T-60） |
 | [ ] | T-31 R1 飲食紀錄驗證 | `test_diet_record.py` | TC-R1-01～24 | `U`（D-062）：TC-R1-15～18 |
-| [ ] | T-32 R2 飲水量補值 | `test_water_imputation.py` | TC-R2-01～07 | `W0`（D-062）：TC-R2-04、05 |
+| [x] | T-32 R2 飲水量補值 | `test_water_imputation.py` | TC-R2-01～03、06～09（TC-R2-04、05 先確認 W0 未決定時報錯） | `W0`（D-062）：TC-R2-04、05 的實際數值（D-092） |
 | [x] | T-33 R3 排便日誌驗證 | `test_bowel_log.py` | TC-R3-01～16 | —（D-074） |
 | [x] | T-34 R8 回報與標籤 | `test_report_label.py` | TC-R8-01～10、13 | —（D-075） |
 | [x] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～09、TC-000 步驟 10 | —（D-076；期間比較移到 T-43） |
@@ -63,10 +63,11 @@
 |---|---|---|---|---|
 | [x] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03；`simulation-plan.md` S-1～S-6、S-5b、S-5c | —（D-071、D-083、D-084） |
 | [x] | T-51 R14 資料切分 | `test_split.py` | TC-R14-01～06 | —（D-085） |
-| [ ] | T-52 M1 DeepSurv 訓練、M2 推論；以訓練集＋驗證集呼叫 R4 估計 H0(30)，測試集不參與（D-078） | — | — | T-50；K 值（D-062，C-13） |
+| [x] | T-52 M1 DeepSurv 訓練程式、M2 推論；以訓練集＋驗證集呼叫 R4 估計 H0(30)，測試集不參與（D-078） | `test_train.py` | `simulation-plan.md` S-7、S-8；D-092、D-093 | — |
+| [ ] | T-56 以正式參數執行 `python -m devtools.train`，產生 `data/simulated/` 與 `data/model/` | — | — | K 值（D-062，C-13）；W0 決定後須重訓（D-092） |
 | [x] | T-53 R16 評估 | `test_evaluate.py` | TC-R16-01～07 | —（D-086） |
 | [x] | T-54 R15 門檻搜尋程式 | `test_threshold_search.py` | TC-R15-01～07 | —（D-088） |
-| [ ] | T-55 以 T-52 的模型在驗證集執行 R15，產出 `T_high`，寫入 `decisions.md` 與設定檔 `risk.t_high` | — | — | T-52 |
+| [ ] | T-55 以 T-56 的模型在驗證集執行 R15，產出 `T_high`，寫入 `decisions.md` 與設定檔 `risk.t_high` | — | — | T-56 |
 
 ---
 
@@ -98,7 +99,7 @@
 |---|---|---|
 | 飲水量上限 `U`（C-03）；W0 換算用的「每日餐次」（D-071） | T-31、T-32 的部分案例 | 團隊 |
 | 食物舉例、說明文字、通知圖案與文字（C-01、C-05、C-07） | T-60、T-61 | 團隊 |
-| 學習曲線 K 值（C-13） | T-52 | 團隊 |
+| 學習曲線 K 值（C-13） | T-56（之後的 T-55、T-73） | 團隊 |
 | 審查用的「不知情的人」（D-061） | T-72 | 團隊 |
 
 不受阻塞、可以先開始的任務：T-20、T-23、T-30、T-33～T-38、T-41～T-44、T-50、T-51、T-53、T-62。
