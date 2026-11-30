@@ -1,7 +1,7 @@
 """後台四項內容的資料（GET /api/admin/summary；D-105）。
 
 - R19 的彙整規則（D-094）＋顯示用的文字；百分比用 R6 的 percent_text（D-090），
-  平均與秒數一般四捨五入到小數 1 位（與 D-039 同一種進位方式），前端不計算（design B5）。
+  每日平均一般四捨五入到小數 1 位、花費時間換成整數毫秒（D-106；與 D-039 同一種進位方式），前端不計算（design B5）。
 - 模型效能讀 model_dir/acceptance.json（T-73）；沒有檔案 → null。
 - 「不計算」的計算紀錄不算一次計算。
 - 只輸出去識別化的資料（design B6、REQ-6-06）。
@@ -27,6 +27,13 @@ def one_decimal(value: Optional[float]) -> Optional[str]:
     if value is None:
         return None
     return str(Decimal(repr(float(value))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def whole_milliseconds(seconds: Optional[float]) -> Optional[str]:
+    """秒 → 整數毫秒，一般四捨五入（D-106）。"""
+    if seconds is None:
+        return None
+    return str((Decimal(repr(float(seconds))) * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def _percent(value: Optional[float]) -> Optional[str]:
@@ -73,8 +80,8 @@ def summary(storage: Storage, now: datetime, model_dir: Path) -> dict:
     computation = computation_status(records)
     durations = computation["durations_seconds"]
     computation.update(
-        max_seconds_text=one_decimal(max(durations)) if durations else None,
-        mean_seconds_text=one_decimal(sum(durations) / len(durations)) if durations else None,
+        max_ms_text=whole_milliseconds(max(durations)) if durations else None,
+        mean_ms_text=whole_milliseconds(sum(durations) / len(durations)) if durations else None,
     )
 
     monitoring = monitoring_status(

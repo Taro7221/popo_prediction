@@ -7,10 +7,10 @@
   "model_performance": null 或 {precision, recall, precision_met, recall_met, passed,
                                 precision_text, recall_text, target_precision_text, target_recall_text},
   "incontinence_trend": null 或 R19 的趨勢 ＋ {baseline_mean_text, followup_mean_text, reduction_text, target_text},
-  "computation": {attempts, failures, durations_seconds, max_seconds_text, mean_seconds_text},
+  "computation": {attempts, failures, durations_seconds, max_ms_text, mean_ms_text},
   "monitoring": {sufficient, hits, total, precision, flagged, precision_text, threshold_text, window}
 }
-- 百分比用 R6 的 percent_text；平均與秒數四捨五入到小數 1 位（一般四捨五入）。沒有值時文字為 null。
+- 百分比用 R6 的 percent_text；每日平均四捨五入到小數 1 位、花費時間換成整數毫秒（一般四捨五入，D-106）。沒有值時文字為 null。
 - 模型效能讀 model_dir/acceptance.json；「不計算」的計算紀錄不算一次計算。
 
 測試用的資料是範例資料（fixture）。
@@ -103,7 +103,7 @@ class TestEmpty(AdminApiTestCase):
         self.assertIsNone(data["model_performance"])
         self.assertIsNone(data["incontinence_trend"])
         self.assertEqual(data["computation"], {
-            "attempts": 0, "failures": 0, "durations_seconds": [], "max_seconds_text": None, "mean_seconds_text": None,
+            "attempts": 0, "failures": 0, "durations_seconds": [], "max_ms_text": None, "mean_ms_text": None,
         })
         self.assertEqual(data["monitoring"], {
             "sufficient": False, "hits": None, "total": None, "precision": None, "flagged": False,
@@ -159,12 +159,12 @@ class TestComputation(AdminApiTestCase):
                                             "water_ml": 200, "confirmed_over_limit": False}, None, NOW)
         base = {"diet_record_id": rid, "probability": None, "level": None, "window_start": None,
                 "window_end": None, "notification_id": None, "message": None}
-        for seconds, status in ((0.25, "ok"), (0.05, "failed"), (0, "not_computed")):
+        for seconds, status in ((0.0025, "ok"), (0.0005, "failed"), (0, "not_computed")):
             self.storage.add_computation({**base, "started_at": NOW, "finished_at": NOW + timedelta(seconds=seconds),
                                           "status": status})
         self.assertEqual(self.summary()["computation"], {
-            "attempts": 2, "failures": 1, "durations_seconds": [0.25, 0.05],
-            "max_seconds_text": "0.3", "mean_seconds_text": "0.2",  # 一般四捨五入：0.25→0.3、0.15→0.2
+            "attempts": 2, "failures": 1, "durations_seconds": [0.0025, 0.0005],
+            "max_ms_text": "3", "mean_ms_text": "2",  # 整數毫秒、一般四捨五入：2.5→3、1.5→2（D-106）
         })
 
 

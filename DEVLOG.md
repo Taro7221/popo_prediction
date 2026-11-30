@@ -1209,3 +1209,20 @@
 
 ### 尚未處理
 - T-61、T-71、T-72。
+
+## 2026-11-30｜後台計算花費時間改用毫秒（D-106，修正 T-63）
+
+### 使用者請我做的事
+- 後台的計算花費時間改成毫秒顯示。
+
+### 決定（`decisions.md` D-106）
+- 一般四捨五入到**整數毫秒**（小數位數使用者沒有指定，由 Claude 預設，可再調整）。
+- API 欄位改為 `max_ms_text`、`mean_ms_text`；後台文字改為「花費時間：最長 {max} 毫秒、平均 {mean} 毫秒」。
+
+### 我做的事
+- 先改測試（決策改變）：`tests/test_admin_api.py`、`frontend/tests/admin_dashboard.test.ts` 的欄位名稱、範例資料與預期文字（0.0025、0.0005 秒 → 最長 3、平均 2 毫秒）；改後 3 項失敗。
+- 再改程式：`app/admin_service.py` 新增 `whole_milliseconds`（與 D-090 相同，先取最短十進位表示再一般四捨五入）；`frontend/admin/admin.ts` 的文字與欄位。
+- 改程式前記錄 SHA-256，確認兩個測試檔之後沒有再被修改。
+
+### 驗證
+- 全部 Python 測試 454 項通過；`npm test` 66 項通過；型別檢查沒有錯誤；`npm run build` 成功。

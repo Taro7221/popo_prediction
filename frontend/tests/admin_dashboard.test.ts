@@ -17,7 +17,7 @@ function json(status: number, body: unknown): Response {
 const EMPTY = {
   model_performance: null,
   incontinence_trend: null,
-  computation: { attempts: 0, failures: 0, durations_seconds: [], max_seconds_text: null, mean_seconds_text: null },
+  computation: { attempts: 0, failures: 0, durations_seconds: [], max_ms_text: null, mean_ms_text: null },
   monitoring: { sufficient: false, hits: null, total: null, precision: null, flagged: false, precision_text: null, threshold_text: "50%", window: 20 },
 };
 
@@ -32,7 +32,7 @@ const FULL = {
     baseline_mean: 2, followup_mean: 1, reduction: 0.5, target_met: true, status: "complete",
     baseline_mean_text: "2.0", followup_mean_text: "1.0", reduction_text: "50%", target_text: "30%",
   },
-  computation: { attempts: 3, failures: 1, durations_seconds: [0.25, 0.05, 0.1], max_seconds_text: "0.3", mean_seconds_text: "0.2" },
+  computation: { attempts: 3, failures: 1, durations_seconds: [0.0025, 0.0005, 0.001], max_ms_text: "3", mean_ms_text: "2" },
   monitoring: { sufficient: true, hits: 9, total: 20, precision: 0.45, flagged: true, precision_text: "45%", threshold_text: "50%", window: 20 },
 };
 
@@ -106,7 +106,7 @@ describe("後台四項內容（D-105）", () => {
   it("計算狀況", async () => {
     await render(FULL);
     expect(section(2)).toContain("計算次數 3；失敗 1");
-    expect(section(2)).toContain("花費時間：最長 0.3 秒、平均 0.2 秒");
+    expect(section(2)).toContain("花費時間：最長 3 毫秒、平均 2 毫秒");
   });
 
   it("模型監控：低於門檻時標註", async () => {

@@ -26,7 +26,7 @@ export const TEXT = {
   periodIncomplete: "期間未滿，尚無法比較",
   baselineZero: "基準期沒有失禁，無法計算減少比例",
   computationCounts: "計算次數 {attempts}；失敗 {failures}",
-  computationSeconds: "花費時間：最長 {max} 秒、平均 {mean} 秒",
+  computationSeconds: "花費時間：最長 {max} 毫秒、平均 {mean} 毫秒",
   monitoringLine: "最近 {window} 次通知 Precision {value}",
   monitoringFlag: "⚠ 低於 {threshold}，請檢視門檻（REQ-5-12）",
   insufficient: "資料不足",
@@ -115,7 +115,7 @@ function computationContent(c: Dict): HTMLElement[] | null {
   if (c.attempts === 0) return null;
   return lines(
     fill(TEXT.computationCounts, { attempts: c.attempts, failures: c.failures }),
-    fill(TEXT.computationSeconds, { max: c.max_seconds_text, mean: c.mean_seconds_text }),
+    fill(TEXT.computationSeconds, { max: c.max_ms_text, mean: c.mean_ms_text }),
   );
 }
 
