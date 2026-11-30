@@ -1,2 +1,7 @@
-// 畫面內容於後續任務實作（T-60～T-62）
-export {};
+// F1 前端入口：只呼叫 startApp（T-60）
+import { startApp } from "./app";
+
+const root = document.getElementById("root");
+if (root !== null) {
+  void startApp(root, window.fetch.bind(window));
+}

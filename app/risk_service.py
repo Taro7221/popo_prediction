@@ -5,11 +5,12 @@
 - 每一次計算（含重算、含不計算）都存一筆計算紀錄；重算狀態依紀錄還原。
 - 高風險時依 R7 新增通知或沿用進行中的通知。
 - 沒有模型時計算一律失敗（「目前無法計算」）。
-- 回傳 (HTTP 狀態碼, 可轉成 JSON 的內容)；時間一律 ISO 8601（帶時區）。
+- 回傳 (HTTP 狀態碼, 可轉成 JSON 的內容)；時間一律 ISO 8601（帶時區）；收到的時間換算成台北時間（D-104）。
 """
 
 from datetime import datetime
 from typing import Any, Callable, Optional
+from zoneinfo import ZoneInfo
 
 from app.config import load_settings
 from app.model.deepsurv import encode_features, predict
@@ -28,14 +29,16 @@ def _iso(value: Optional[datetime]) -> Optional[str]:
 
 
 def _parse_time(value: Any) -> Any:
-    """帶時區的 ISO 8601 → datetime；無法解析或沒有時區時原樣回傳，交給 R1 判為格式錯誤。"""
+    """帶時區的 ISO 8601 → 台北時間的 datetime（D-104）；無法解析或沒有時區時原樣回傳，交給 R1／R3 判為格式錯誤。"""
     if not isinstance(value, str):
         return value
     try:
         parsed = datetime.fromisoformat(value)
     except ValueError:
         return value
-    return parsed if parsed.tzinfo is not None else value
+    if parsed.tzinfo is None:
+        return value
+    return parsed.astimezone(ZoneInfo(load_settings().get("time.timezone")))
 
 
 class RiskService:

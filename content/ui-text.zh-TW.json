@@ -49,13 +49,14 @@
   },
   "validation": {
     "missing_fields": "請填寫：{fields}",
-    "water_not_positive": "飲水量必須大於 0 毫升；沒有喝水請留空",
+    "water_not_positive": "飲水量請填大於 0 的整數（毫升）；沒有喝水請留空",
     "water_over_limit": "飲水量超過 {limit} 毫升，確定要送出嗎？",
     "confirm_submit": "確定送出",
     "go_back": "返回修改",
     "future_time": "時間不能晚於現在",
     "late_entry": "已超過進食後 {minutes} 分鐘，這一餐只儲存紀錄，不會計算提醒",
-    "second_elder": "這個系統只能記錄一位長者"
+    "second_elder": "這個系統只能記錄一位長者",
+    "field_separator": "、"
   },
   "diary": {
     "title": "排便日誌",
@@ -68,7 +69,8 @@
     "page_info": "第 {page} 頁，共 {total} 頁",
     "prev_page": "上一頁",
     "next_page": "下一頁",
-    "empty": "目前還沒有排便紀錄。記錄後會顯示在這裡。"
+    "empty": "目前還沒有排便紀錄。記錄後會顯示在這裡。",
+    "time_format": "{month}/{day} {hour}:{minute}"
   },
   "risk": {
     "title": "未來 {minutes} 分鐘",
@@ -86,9 +88,18 @@
   },
   "notification": {
     "candidates": {
-      "A": { "icon": "icons/notify-a-clock.svg", "text": "時間到了，起來動一動吧" },
-      "B": { "icon": "icons/notify-b-bell.svg", "text": "休息一下的時間到囉" },
-      "C": { "icon": "icons/notify-c-walk.svg", "text": "該起身走走了" }
+      "A": {
+        "icon": "icons/notify-a-clock.svg",
+        "text": "時間到了，起來動一動吧"
+      },
+      "B": {
+        "icon": "icons/notify-b-bell.svg",
+        "text": "休息一下的時間到囉"
+      },
+      "C": {
+        "icon": "icons/notify-c-walk.svg",
+        "text": "該起身走走了"
+      }
     },
     "selected": null,
     "acknowledge": "知道了",
@@ -112,5 +123,12 @@
   "errors": {
     "unavailable": "無法連線，請稍後再試",
     "method_not_allowed": "紀錄送出後無法修改或刪除"
+  },
+  "setup": {
+    "title": "第一次使用：建立長者資料",
+    "hint": "這個系統只記錄一位長者，建立後無法更改",
+    "nickname": "長者的稱呼（例如：阿嬤）",
+    "nickname_required": "請填寫長者的稱呼",
+    "submit": "建立"
   }
 }

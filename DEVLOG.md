@@ -1125,3 +1125,37 @@
 ### 尚未處理
 - T-60：等使用者提供 `content/ui-text.zh-TW.json` 缺少的文字。
 - T-61、T-63。
+
+## 2026-11-30｜T-60：F1 前端（建立長者、飲食紀錄、排便日誌、查看日誌、每日失禁）
+
+### 使用者請我做的事
+1. 畫面文字一律讀 `content/ui-text.zh-TW.json`、食物舉例讀 `content/food-examples.json`，程式中不寫死任何文字或數字；先寫測試。
+2. 使用者後來請 Claude 補齊 `content/` 缺少的文字，並開始實作。
+3. 中途使用者打了「reset」；我列出可能的意思詢問，使用者回覆「繼續剛才的任務」，沒有捨棄任何改動。
+
+### 決定（`decisions.md` D-104）
+- `content/` 補上 `validation.field_separator`、`diary.time_format`、`setup.*`（Claude 起草，仍為待審查的草稿，D-100）；`validation.water_not_positive` 改為同時涵蓋「≤ 0」與「不是整數」，因為伺服器不區分兩者、前端不自行判斷（design B5）。`content/README.md` 記下這些變更。
+- 伺服器收到的時間一律換算成台北時間再存、再回傳；前端直接取回傳文字中的月、日、時、分顯示。
+- 「不寫死」的檢查：`frontend/app/` 的程式去掉註解後不得有中文字、不得有 0 和 1 以外的數字。
+
+### 我產出的東西
+- `tests/test_time_zone.py`（2 項）＋ `app/risk_service.py` 的 `_parse_time` 換算成台北時間（排便日誌也共用）。
+- `frontend/tests/app.test.ts`：37 項（工具函式、建立長者、主畫面、飲食紀錄、排便日誌、查看日誌與每日失禁、程式碼檢查）；用 `content/` 的實際檔案當畫面內容、用假的伺服器回應。
+- `frontend/app/app.ts`：`fill`、`formatTime`、`fontSizeViolations`、`startApp`；`frontend/app/main.ts` 只呼叫 `startApp`；`frontend/app/style.css`：表單元件沿用根元素字體（D-013）與基本版面；`frontend/tsconfig.json` 開啟 `resolveJsonModule`。
+  - 完全連不到伺服器時拿不到 `/api/ui`，這一句「無法連線」改在編譯時從 `content/ui-text.zh-TW.json` 讀入（文字仍來自 content 檔）。
+  - 判斷成功與否用 `response.ok` 與伺服器回傳的錯誤代碼，不寫狀態碼數字。
+
+### 實作時遇到的問題
+- 字體檢查：jsdom 給標題的字體是「2em」這種相對值，直接取數字會誤判成 2px；改為依父元素、根元素換算成像素。
+- 日誌畫面：「今天失禁 N 次」原本在資料載入前就建好（內容空白），改成資料載入後才建立。
+- 測試檔都沒有修改（實作前記錄 SHA-256，實作後確認）。
+
+### 驗證
+- 實作前：`app.test.ts` 31 項失敗（尚未實作）；`test_time_zone.py` 2 項失敗（時間沒有換算）。
+- 實作後：`npm test` 58 項通過（新 37 項＋原有 21 項）；`npm run typecheck` 沒有錯誤；全部 Python 測試通過。
+- TC-F-02（人工）：`npm run build` 成功；用伺服器開啟 `/`，頁面語言為 zh-Hant-TW、載入編譯後的程式；`/api/ui` 回傳文字、食物舉例、設定數值。
+- 尚未在真正的瀏覽器中操作畫面；TC-R12-09 依 D-102 移到 T-72 人工審查。
+
+### 尚未處理
+- `content/` 草稿（含這次補的文字）待團隊審查。
+- T-61：風險顯示、通知與回報（通知圖案與文字待 T-72 選定）；T-63：後台資料顯示。

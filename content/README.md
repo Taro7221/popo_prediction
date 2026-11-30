@@ -27,3 +27,10 @@
 ## 圖案
 
 所有 SVG 均為原創的簡單線條圖，使用 `currentColor`，可由 CSS 調整顏色與大小。
+
+## T-60 補充（D-104，同樣是 Claude 起草的草稿，待團隊審查）
+
+- 新增：`validation.field_separator`（多個欄位名稱之間的分隔符號）、`diary.time_format`（日誌時間格式）、`setup.*`（第一次使用時建立長者的畫面）。
+- 修改：`validation.water_not_positive` 改為同時涵蓋「≤ 0」與「不是整數」（D-099）；伺服器不區分兩者，前端不自行判斷（design B5）。
+- `diary.time_format` 的代入值 `{month}`、`{day}`、`{hour}`、`{minute}` 取自伺服器回傳的台北時間，一律兩位數（例如 `01/05 07:30`）。
+

@@ -1,1 +1,13 @@
 @import "tailwindcss";
+
+/* D-013：根元素字體由程式設為設定檔的下限；表單元件沿用，不使用瀏覽器預設的小字 */
+input, button, select, textarea { font: inherit; }
+.stack > * + * { margin-top: 1rem; }
+.app-nav { display: flex; gap: 1rem; padding: 1rem; }
+.app-main { padding: 1rem; }
+.choice { display: block; }
+.msg-error { color: #b91c1c; }
+.msg-ok { color: #15803d; }
+.dialog { border: 2px solid currentColor; padding: 1rem; }
+.diary td, .diary th { border: 1px solid #9ca3af; padding: 0.5rem; }
+.pager { display: flex; gap: 1rem; align-items: center; }
