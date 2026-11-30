@@ -39,7 +39,7 @@
 | | 任務 | 測試檔 | 對應案例 | 阻塞 |
 |---|---|---|---|---|
 | [x] | T-30 R11 資料存取 | `test_storage.py` | TC-R11-01～07、TC-R1-24 | —（D-087；TC-R1-23 為前端畫面，屬 T-60） |
-| [ ] | T-31 R1 飲食紀錄驗證 | `test_diet_record.py` | TC-R1-01～24 | —（U＝2,000，D-097） |
+| [x] | T-31 R1 飲食紀錄驗證 | `test_diet_record.py` | TC-R1-01～22、25～26（TC-R1-23 屬 T-60；TC-R1-24 已於 T-30 測試） | —（U＝2,000，D-097；D-099） |
 | [x] | T-32 R2 飲水量補值 | `test_water_imputation.py` | TC-R2-01～09 | —（W0＝500，D-097） |
 | [x] | T-33 R3 排便日誌驗證 | `test_bowel_log.py` | TC-R3-01～16 | —（D-074） |
 | [x] | T-34 R8 回報與標籤 | `test_report_label.py` | TC-R8-01～10、13 | —（D-075） |

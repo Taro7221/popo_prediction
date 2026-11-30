@@ -1016,3 +1016,26 @@
 
 ### 下一步
 - T-31（R1 飲食紀錄驗證）已解除阻塞。
+
+## 2026-11-30｜T-31：R1 飲食紀錄驗證
+
+### 使用者請我做的事
+1. push；先只寫 `tests/test_diet_record.py`，跑一次後停下來。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-099）
+- 飲水量**只收整數**。
+- 我補充的介面規則：> U 時先回「需要確認」、確認後再送才儲存；進食時間等於送出時間可以送出（與 TC-R3-16 一致）。
+
+### 我產出的東西
+- `decisions.md` D-099；`test-cases.md` 新增 TC-R1-25（小數）、TC-R1-26（等於送出時間）；`design.md` R1；`tasks.md` T-31。
+- `tests/test_diet_record.py`：32 項（TC-R1-01～22、25～26，另加：欄位沒送來當作沒填、錯誤欄位依固定順序、250.0 與 True 不算整數、晚 1 秒算未來、時間是文字、確認超量不能蓋過其他錯誤、上限讀自設定檔）。
+- `app/rules/diet_record.py`：`validate_diet_record(entry, submitted_at, confirmed_over_limit=False)`，回傳 `ok`、`missing_fields`、`invalid_fields`、`needs_confirmation`；上限讀設定檔 `water.upper_limit_ml`（2,000）。
+
+### 驗證
+- 實作前：32 項全部失敗（尚未實作）。
+- 實作後：`tests.test_diet_record` 32 項通過；全部 Python 測試 386 項通過；`npm test` 21 項通過。
+- 實作前記錄 SHA-256，實作後確認 `tests/test_diet_record.py` 沒有被修改。
+
+### 尚未處理
+- T-45：飲食紀錄資料表、API，接上 R1、R2、R10 與模型（現在只剩這一項接線任務，前置任務都已完成）。
