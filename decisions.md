@@ -1230,6 +1230,24 @@
 - 已知限制：
   - `content/` 仍是草稿（D-100），審查後若修改文字，只改 `content/`。
 
+## D-103｜T-46 其餘 API 的規格；稱呼的檢查；排便日誌的排序
+- 對應：D-007、D-018、D-051、D-054、D-055、D-074、D-075、D-076、D-077、D-087、D-101、D-102；T-46
+- 日期：2026-11-30
+- 決定（使用者採用 Claude 的建議）：
+  - 格式與 D-101 相同：送出時間用伺服器時鐘；時間一律 ISO 8601（帶時區）；不是 JSON 物件 → 400 `bad_request`。
+  - **長者**：`GET /api/elder` → {exists: false} 或 {exists: true, nickname}；`POST /api/elder` {nickname} → 201 {id}；已有長者 → 409 `second_elder`（D-055）。
+    - 稱呼：**去掉前後空白後不可為空**，不是文字也不行 → 422 {error: "validation", invalid_fields: ["nickname"]}；不限制長度與字元；存去掉空白後的文字。
+  - **按鈕紀錄**：`POST /api/notifications/{id}/acknowledge` → 201；按下任何按鈕（含主動關閉）前端都要呼叫（D-051）；通知不存在 → 404 `not_found`。
+  - **回報**：`POST /api/notifications/{id}/report` {option} → 依 R8 檢查 → 201；沒選 → 422 `no_option`；不是六個選項之一 → 422 `unknown_option`；已回報 → 409 `already_reported`（D-075）；通知不存在 → 404。
+  - **目前通知**：`GET /api/notifications/current` → 最新一則通知（依第一次通知時間）{id, meal_time, scheduled_times, shown_times, acknowledged_at, report}；shown_times 依 R7（D-051、D-077）；沒有通知 → {notification: null}。
+  - **排便日誌查看**：`GET /api/bowel-logs?page=N`（省略為第 1 頁）；每筆 {id, unrecorded, bowel_time, bristol, incontinent, submitted_at}；
+    - **排序**：依**排便時間**，沒有排便時間時用送出時間，新的在上（與 D-076 歸日方式一致）；時間相同時，後送出的在上。
+    - page 不是正整數 → 400；超過最後一頁 → items 為空。
+  - **`GET /api/ui`**：text、food_examples 照 `content/` 檔案內容回傳（不含 `_meta`），每次請求重新讀檔；icons ＝ {`content/` 中的路徑（例如 `icons/notify-a-clock.svg`）: SVG 內容}，不另開靜態路徑；settings 見 D-102。
+- 理由：使用者採用 Claude 的建議。
+- 已知限制：
+  - 補登的舊紀錄會排在它實際發生的位置，不一定在第 1 頁。
+
 ---
 
 ## 決策中仍待確認的項目（2026-11-30 更新）

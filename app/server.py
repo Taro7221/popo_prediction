@@ -16,22 +16,25 @@
 - D-087：PUT、PATCH、DELETE（任何路徑）一律 405 {"error": "method_not_allowed"}。
 - D-101：POST /api/diet-records、GET /api/risk/current、POST /api/risk/retry（流程在 app/risk_service.py）；
   資料庫第一次用到時才開啟；沒有模型檔時照樣啟動，計算一律失敗。
+- D-102、D-103：長者、排便日誌、每日失禁、通知按鈕與回報、目前通知、畫面內容（流程在 app/app_service.py）。
 
 各功能的 API 在對應任務（T-30 之後）加入。
 啟動：python -m app.server
 """
 
 import json
+import re
 import threading
 from datetime import datetime
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Optional
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
 from app.admin_auth import AdminSessions
+from app.app_service import AppService
 from app.config import load_settings
 from app.model.deepsurv import load_model
 from app.risk_service import RiskService
@@ -41,6 +44,7 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 COOKIE_NAME = "admin_token"
 ADMIN_API = "/api/admin"
+NOTIFICATION_ACTION = re.compile(r"^/api/notifications/([^/]+)/(acknowledge|report)$")
 
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -91,6 +95,7 @@ class AppServer(ThreadingHTTPServer):
         except (OSError, ValueError, KeyError):
             self.model, h0 = None, None  # D-101：沒有模型檔時計算一律失敗
         self.risk = RiskService(self.get_storage, self.model, h0, clock)
+        self.app = AppService(self.get_storage, clock)
 
     def get_storage(self) -> Storage:
         if self._storage is None:
@@ -122,6 +127,10 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _path(self) -> str:
         return urlsplit(self.path).path
 
+    def _query(self, name: str) -> Optional[str]:
+        values = parse_qs(urlsplit(self.path).query, keep_blank_values=True).get(name)
+        return values[0] if values else None
+
     def _is_admin_api(self, path: str) -> bool:
         return path == ADMIN_API or path.startswith(ADMIN_API + "/")
 
@@ -143,6 +152,18 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._admin_api("GET", path)
         elif path == "/api/risk/current":
             self._service(self.server.risk.current)
+        elif path == "/api/elder":
+            self._service(self.server.app.elder)
+        elif path == "/api/bowel-logs":
+            page = self._query("page")
+            self._service(lambda: self.server.app.list_bowel_logs(page))
+        elif path == "/api/incontinence/daily":
+            day = self._query("date")
+            self._service(lambda: self.server.app.daily_incontinence(day))
+        elif path == "/api/notifications/current":
+            self._service(self.server.app.current_notification)
+        elif path == "/api/ui":
+            self._service(self.server.app.ui)
         elif path == "/api" or path.startswith("/api/"):
             self._error(404, "not_found")
         else:
@@ -159,6 +180,15 @@ class RequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/risk/retry":
             self._discard_body()
             self._service(self.server.risk.retry)
+        elif path in ("/api/elder", "/api/bowel-logs"):
+            ok, payload = self._read_json()
+            if not ok:
+                self._error(400, "bad_request")
+                return
+            action = self.server.app.create_elder if path == "/api/elder" else self.server.app.create_bowel_log
+            self._service(lambda: action(payload))
+        elif NOTIFICATION_ACTION.match(path):
+            self._notification_action(*NOTIFICATION_ACTION.match(path).groups())
         elif path == ADMIN_API + "/login":
             self._login()
         elif self._is_admin_api(path):
@@ -174,6 +204,22 @@ class RequestHandler(BaseHTTPRequestHandler):
             length = 0
         if length > 0:
             self.rfile.read(length)
+
+    def _notification_action(self, id_text: str, action: str) -> None:
+        if not id_text.isdigit():
+            self._discard_body()
+            self._error(404, "not_found")
+            return
+        notification_id = int(id_text)
+        if action == "acknowledge":
+            self._discard_body()
+            self._service(lambda: self.server.app.acknowledge(notification_id))
+            return
+        ok, payload = self._read_json()
+        if not ok:
+            self._error(400, "bad_request")
+            return
+        self._service(lambda: self.server.app.report(notification_id, payload))
 
     def _read_json(self) -> tuple:
         try:
