@@ -19,6 +19,7 @@
 - [x] T-09 彙整待確認事項 `pending-items.md`
 - [x] T-10 採用建議方案 D-031～D-068；更新 `requirements.md`
 - [x] T-11 更新 `design.md` v2、`test-cases.md` v2；建立 `tasks.md`
+- [x] T-12 模擬資料產生方案建議稿 `simulation-plan.md`（待使用者確認 SP-1～SP-7）
 
 ---
 
@@ -59,7 +60,7 @@
 
 | | 任務 | 測試檔 | 對應案例 | 阻塞 |
 |---|---|---|---|---|
-| [ ] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03 | **模擬參數（D-062，C-04）**：這是整條模型路線的關鍵阻塞 |
+| [ ] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03；`simulation-plan.md` S-1～S-6 | **模擬參數（D-062，C-04）**：確認 `simulation-plan.md` SP-1～SP-7 後解除 |
 | [ ] | T-51 R14 資料切分 | `test_split.py` | TC-R14-01～03 | — |
 | [ ] | T-52 M1 DeepSurv 訓練、M2 推論 | — | — | T-50；K 值（D-062，C-13） |
 | [ ] | T-53 R16 評估 | `test_evaluate.py` | TC-R16-01～06 | — |
