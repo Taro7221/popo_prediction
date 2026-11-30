@@ -1185,6 +1185,51 @@
   - 食物舉例是自訂的，沒有文獻依據（D-001）。
   - 通知候選文字是否「讓不知情的人猜不出意思」，還沒有經過 D-061 的測試；長者也需要事先被教過通知的意思（D-014）。
 
+## D-101｜飲食紀錄與風險 API（T-45）；其他前端 API 另列 T-46
+- 對應：FR-01、FR-04～FR-06；D-008、D-028、D-033、D-048、D-053、D-077、D-082、D-087、D-091、D-092、D-097、D-099；design B1、B2；T-45
+- 日期：2026-11-30
+- 決定（使用者採用 Claude 的建議）：
+  - **範圍**：T-45 只做飲食紀錄與風險；排便日誌、通知回報、按鈕紀錄、每日失禁、建立長者的 API 另列 **T-46**。
+  - **資料表**（R11 新增，只能新增與查詢，D-029、D-087）：
+    - `diet_records`：進食時間、三類等級、照顧者填的飲水量（可為空）、補值（另存一欄，design B2）、是否已確認超量、送出時間。
+    - `computations`：每一次計算（含重算、含「不計算」）一筆：飲食紀錄編號、開始與結束時間、R10 的結果與各欄位、通知編號。
+  - **API**：
+    - `POST /api/diet-records`，內容 {meal_time, fiber, fat, stimulant, water_ml（可省略或 null）, confirmed_over_limit（可省略）}：
+      - 送出時間一律用**伺服器時鐘**，不用裝置時間（D-048 已知限制）。
+      - 不是 JSON 物件 → 400 `bad_request`；還沒有長者 → 409 `no_elder`；
+        R1 不通過 → 422 {error: "validation", missing_fields, invalid_fields, needs_confirmation}；
+        進食時間不是帶時區的 ISO 8601 → 視為 meal_time 格式錯誤（422）。
+      - 通過：儲存 → 飲水量留空時用 R2 補值（以先前的飲食紀錄為歷史）→ R10 計算 → 高風險時依 R7 新增通知或沿用進行中的通知 → 201 {record_id, risk}。
+    - `GET /api/risk/current`：最新一筆飲食紀錄的狀態 {state, risk}；沒有飲食紀錄 → {state: "no_diet_record", risk: null}。
+    - `POST /api/risk/retry`：只重算最新一筆；不能重算 → 409 `retry_not_allowed`；可以 → 200 {record_id, risk}。
+    - risk ＝ {status, probability, percent_text, level, window_start, window_end, message, retry_available, notification}；notification ＝ {id, scheduled_times} 或 null。時間一律 ISO 8601（帶時區）。
+  - 重算次數與狀態存在資料庫，伺服器重開後依紀錄還原（R10 新增還原狀態的方法）。
+  - **沒有模型檔**（`data/model/` 不存在）：伺服器照樣啟動並在終端機提醒；計算一律失敗（「目前無法計算」）；其他功能照常。
+  - 模型、H0 讀 `storage.model_dir`；T_high 讀設定檔 `risk.t_high`（D-098）。
+- 理由：使用者採用 Claude 的建議。建議理由：裝置時鐘可能不準，用伺服器時間判斷「未來」最一致；每次計算都存起來，後台計算狀況（T-63）與重開後的重算才有依據。
+- 已知限制：
+  - 計算在請求中同步進行；模型很小，花費時間遠低於 2 分鐘，但仍依 R5 計時。
+  - 只有最新一筆飲食紀錄可以重算。
+
+## D-102｜前端（F1）的文字與數值來源、建立長者、T-46 的 API
+- 對應：D-007、D-013、D-054、D-087、D-099、D-100、D-101；design B5；T-46、T-60、T-72
+- 日期：2026-11-30
+- 決定：
+  - **文字與數值來源**（使用者指示）：F1 的畫面文字一律讀 `content/ui-text.zh-TW.json`，食物舉例讀 `content/food-examples.json`；程式中不寫死任何文字或數字。
+    - 由伺服器提供 `GET /api/ui`：{text, food_examples, settings}；settings 含 `min_font_px`、`water_upper_limit_ml`、`late_entry_limit_minutes`、`window_minutes`，取自 `config/settings.json`。改文字或數字不用重新編譯前端。
+    - `content/` 缺少的文字（欄位分隔符號、飲水量小數提示、日誌時間格式、建立長者畫面的文字等）**由使用者提供**，提供前 T-60 不寫測試。
+  - **建立長者**：還沒有長者時，前端先顯示「輸入長者稱呼」的設定畫面，建立後才進入主畫面（屬 T-60；API 屬 T-46）。
+  - **T-46 的 API**（使用者採用 Claude 的建議）：
+    - `POST /api/bowel-logs` {unrecorded, bowel_time, bristol, incontinent}：送出時間用伺服器時鐘；201 {id}；422 {error: "validation", missing_fields, invalid_fields}；409 {error: "no_elder"}。
+    - `GET /api/bowel-logs?page=N`：最新在上，每頁 `bowel_log.page_size` 筆（D-007、D-054）；200 {items, page, total_pages}；沒有紀錄時 items 為空、total_pages 為 0。
+    - `GET /api/incontinence/daily?date=YYYY-MM-DD`：省略為今天（Asia/Taipei）；200 {date, count}（R9）。
+    - `GET /api/ui`（見上）、建立長者、按鈕紀錄、通知回報的 API 也在 T-46。
+  - **排便日誌的顯示**（使用者決定）：「型態」欄顯示完整說明（`bowel_form.bristol_types` 的文字，例如「第 4 型：像香蕉，表面光滑」）；「未記錄」的日誌，時間欄只顯示「未記錄」（`diary.unrecorded_label`），不顯示時間；型態、失禁兩欄有值就照樣顯示，沒有值就留空（不顯示任何文字）。
+  - **人工或整合檢查**：TC-R12-09（沒有任何限制長者如廁的功能）移到 T-72 人工審查；TC-F-02（`npm run build`）在 T-60 完成時實際執行並用伺服器開啟確認，記入 DEVLOG。
+- 理由：使用者指示與選擇。
+- 已知限制：
+  - `content/` 仍是草稿（D-100），審查後若修改文字，只改 `content/`。
+
 ---
 
 ## 決策中仍待確認的項目（2026-11-30 更新）
