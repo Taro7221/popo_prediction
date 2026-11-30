@@ -44,7 +44,7 @@
 | [x] | T-33 R3 排便日誌驗證 | `test_bowel_log.py` | TC-R3-01～16 | —（D-074） |
 | [x] | T-34 R8 回報與標籤 | `test_report_label.py` | TC-R8-01～10、13 | —（D-075） |
 | [x] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～09、TC-000 步驟 10 | —（D-076；期間比較移到 T-43） |
-| [ ] | T-36 R7 通知排程 | `test_notification.py` | TC-R7-01～11 | — |
+| [x] | T-36 R7 通知排程 | `test_notification.py` | TC-R7-01～10、16～21 | —（D-077；TC-R7-11 移到 T-61） |
 | [ ] | T-37 R4 機率換算（Breslow） | `test_probability.py` | TC-R4-01～04 | — |
 | [ ] | T-38 R5 模型輸出檢查 | `test_output_check.py` | TC-R5-01～12 | — |
 | [ ] | T-39 R6 風險等級與顯示 | `test_risk_level.py` | TC-R6-01～08 | DQ-10（decimal） |
@@ -73,7 +73,7 @@
 | | 任務 | 測試 | 對應案例 | 阻塞 |
 |---|---|---|---|---|
 | [ ] | T-60 F1 前端：飲食紀錄、排便日誌、查看日誌（分頁）、每日失禁 | `npm test` | TC-R12-01～09、TC-F-01～03 | 說明文字（D-062，C-07）；食物舉例（D-062，C-01） |
-| [ ] | T-61 F1 前端：風險顯示、通知與回報、0／5／10 分鐘計時 | `npm test` | TC-F-04、TC-R7-12～14 | 通知圖案與文字（D-062，C-05） |
+| [ ] | T-61 F1 前端：風險顯示、通知與回報、0／5／10 分鐘計時 | `npm test` | TC-F-04、TC-R7-11～14 | 通知圖案與文字（D-062，C-05） |
 | [ ] | T-62 F2 後台：PIN 登入、四項內容 | `npm test` | TC-R18-08、TC-R19-01～02 | — |
 
 ---

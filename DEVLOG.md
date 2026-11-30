@@ -413,3 +413,34 @@
 - 「減少比例」的計算方式（D-076，T-43）。
 - 「時間沒有時區時報錯」沒有對應的測試。
 - TC-R9-01 與 TC-000 步驟 10 的資料相同，兩個測試都保留。
+
+## 2026-11-30｜T-36：R7 通知排程
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_notification.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-077）
+- 「通知進行中」＝第 0 分鐘到第 10 分鐘（含），不看有沒有人按、提醒有沒有被取消；期間的新高風險沿用原通知，之後才發新通知。
+- 再提醒的排定時間須**早於**「進食時間＋30 分鐘」；剛好等於或晚於就不提醒。第一次通知不受這條限制。
+- TC-R7-11（網頁沒開著收不到通知）改到 T-61 前端測試。
+
+### 我產出的東西
+- `test-cases.md`：新增 TC-R7-16～21，TC-R7-11 註明改到 T-61；`design.md` R7、`tasks.md` T-36／T-61 同步更新。
+- `tests/test_notification.py`：19 項（TC-R7-01～10、16～21、TC-000 步驟 6～7，另加兩項：沒有進行中的通知時的行為）。
+- `app/rules/notification.py`：
+  - `should_notify(level)`：只有「高」為 True。
+  - `scheduled_times(first_notified_at, meal_time)`：排定時間；剛好等於或超過時窗的再提醒不排。
+  - `shown_times(first_notified_at, meal_time, acknowledged_at)`：實際出現的通知；按鈕時間 ≤ 排定時間就取消。
+  - `is_in_progress(first_notified_at, now)`、`on_new_result(level, active_first_notified_at, now)`。
+  - 提醒間隔與時窗長度讀自 `config/settings.json`，程式中沒有寫死。
+
+### 驗證
+- 實作前：19 項全部失敗（原因都是「尚未實作」）。
+- 實作後：`tests.test_notification` 19 項通過；全部 Python 測試 86 項通過；前端型別檢查沒有錯誤、`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_notification.py` 在實作前後沒有被修改。
+
+### 尚未處理
+- TC-R7-10 畫面顯示「低」屬於 R6／F1（T-39、T-61）。
+- TC-R7-11～14 於 T-61 測試；TC-R7-15 為人工審查（T-72）。
+- 補登時第一次通知能不能發，依 D-049 與 TQ-16（T-40）。
