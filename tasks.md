@@ -64,7 +64,7 @@
 | [x] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03；`simulation-plan.md` S-1～S-6、S-5b、S-5c | —（D-071、D-083、D-084） |
 | [x] | T-51 R14 資料切分 | `test_split.py` | TC-R14-01～06 | —（D-085） |
 | [x] | T-52 M1 DeepSurv 訓練程式、M2 推論；以訓練集＋驗證集呼叫 R4 估計 H0(30)，測試集不參與（D-078） | `test_train.py` | `simulation-plan.md` S-7、S-8；D-092、D-093 | — |
-| [ ] | T-56 以正式參數執行 `python -m devtools.train`，產生 `data/simulated/` 與 `data/model/` | — | — | K 值（D-062，C-13）；W0 決定後須重訓（D-092） |
+| [x] | T-56 以正式參數執行 `python -m devtools.train`，產生 `data/simulated/` 與 `data/model/` | — | — | —（D-095；W0 決定後須重訓，D-092） |
 | [x] | T-53 R16 評估 | `test_evaluate.py` | TC-R16-01～07 | —（D-086） |
 | [x] | T-54 R15 門檻搜尋程式 | `test_threshold_search.py` | TC-R15-01～07 | —（D-088） |
 | [ ] | T-55 以 T-56 的模型在驗證集執行 R15，產出 `T_high`，寫入 `decisions.md` 與設定檔 `risk.t_high` | — | — | T-56 |
@@ -99,7 +99,6 @@
 |---|---|---|
 | 飲水量上限 `U`（C-03）；W0 換算用的「每日餐次」（D-071） | T-31、T-32 的部分案例 | 團隊 |
 | 食物舉例、說明文字、通知圖案與文字（C-01、C-05、C-07） | T-60、T-61 | 團隊 |
-| 學習曲線 K 值（C-13） | T-56（之後的 T-55、T-73） | 團隊 |
 | 審查用的「不知情的人」（D-061） | T-72 | 團隊 |
 
 不受阻塞、可以先開始的任務：T-20、T-23、T-30、T-33～T-38、T-41～T-44、T-50、T-51、T-53、T-62。

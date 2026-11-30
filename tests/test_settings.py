@@ -50,6 +50,7 @@ DECIDED = [
     ("training.learning_rate", 0.01, "D-092"),
     ("training.momentum", 0.9, "D-092"),
     ("training.max_epochs", 1000, "D-092"),
+    ("training.early_stopping_patience", 20, "D-095"),
 ]
 
 # 尚未決定的值：(鍵, 出處)
@@ -57,7 +58,6 @@ UNDECIDED = [
     ("water.upper_limit_ml", "D-062"),
     ("water.default_meals_per_day", "D-071"),
     ("risk.t_high", "D-012"),
-    ("training.early_stopping_patience", "D-062"),
 ]
 
 
