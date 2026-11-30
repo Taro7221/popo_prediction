@@ -50,9 +50,9 @@
 | [ ] | T-39 R6 風險等級與顯示 | `test_risk_level.py` | TC-R6-01～08 | DQ-10（decimal） |
 | [ ] | T-40 R10 風險計算流程 | `test_risk_pipeline.py` | TC-R10-01～08 | TQ-16（剛好 30 分鐘） |
 | [x] | T-41 R17 模型監控 | `test_monitoring.py` | TC-R17-01～11 | —（D-080） |
-| [ ] | T-42 R18 後台登入 | `test_admin_auth.py` | TC-R18-01～08 | — |
+| [x] | T-42 R18 後台登入 | `test_admin_auth.py` | TC-R18-01～07、09～13 | —（D-081；TC-R18-08 屬 T-62；TC-R18-06 的 HTTP 層另於 T-44 測試） |
 | [ ] | T-43 R19 後台資料彙整 | `test_admin_data.py` | TC-R19-01～05 | 「減少比例」計算方式（D-076） |
-| [ ] | T-44 R20 API 伺服器 | `test_server.py` | NFR-01 | — |
+| [ ] | T-44 R20 API 伺服器 | `test_server.py` | NFR-01、TC-R18-06（HTTP 層） | — |
 
 ---
 
