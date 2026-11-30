@@ -60,7 +60,7 @@
 
 | | 任務 | 測試檔 | 對應案例 | 阻塞 |
 |---|---|---|---|---|
-| [ ] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03；`simulation-plan.md` S-1～S-6、S-5b、S-5c | —（D-071 已解除） |
+| [x] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03；`simulation-plan.md` S-1～S-6、S-5b、S-5c | —（D-071、D-083、D-084） |
 | [ ] | T-51 R14 資料切分 | `test_split.py` | TC-R14-01～03 | — |
 | [ ] | T-52 M1 DeepSurv 訓練、M2 推論；以訓練集＋驗證集呼叫 R4 估計 H0(30)，測試集不參與（D-078） | — | — | T-50；K 值（D-062，C-13） |
 | [ ] | T-53 R16 評估 | `test_evaluate.py` | TC-R16-01～06 | — |
