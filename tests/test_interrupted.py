@@ -6,12 +6,15 @@
         飲食紀錄已存、卻沒有任何計算紀錄時還原狀態：
         送出時間 ≥ 進食時間＋30 分鐘 → status＝"not_computed"；其他 → status＝"failed"，retries_used＝0。
 - R20（app/server.py）：處理 API 時發生非預期錯誤 → 500 {"error": "server_error"}，錯誤記到 log；之後照常服務。
+    log 的錯誤追蹤分行顯示，每一行中換行以外的控制字元仍轉成「反斜線、x、兩位十六進位」（D-110）。
 
 「計算中斷」的狀態以直接寫入資料庫（只存飲食紀錄、不存計算紀錄）來模擬。
 時間、模型（固定種子的未訓練網路）都是範例資料（fixture）。
 """
 
+import contextlib
 import http.client
+import io
 import json
 import tempfile
 import threading
@@ -195,6 +198,32 @@ class TestUnexpectedError(ServerTestCase):
         })
         self.assertEqual((status, data), (500, {"error": "server_error"}))
         self.assertEqual(self.call("GET", "/api/bowel-logs")[0], 200)
+
+    def test_log_is_multiline(self):
+        """D-110：錯誤追蹤分行顯示，不再把換行顯示成 \\x0a。"""
+        self.break_storage("list_diet_records")
+        buffer = io.StringIO()
+        with contextlib.redirect_stderr(buffer):
+            status, _ = self.call("GET", "/api/risk/current")
+        self.assertEqual(status, 500)
+        lines = buffer.getvalue().splitlines()
+        header = [line for line in lines if "非預期錯誤：GET /api/risk/current" in line]
+        self.assertEqual(len(header), 1)
+        start = lines.index(header[0])
+        self.assertEqual(lines[start + 1], "Traceback (most recent call last):")
+        self.assertIn("RuntimeError: 非預期錯誤（測試替身）", lines)
+        self.assertNotIn("\\x0a", buffer.getvalue())
+
+    def test_log_escapes_other_control_characters(self):
+        """錯誤訊息中的控制字元（換行以外）仍轉成 \\x..，避免偽造 log 行。"""
+        def boom(*args, **kwargs):
+            raise RuntimeError("假的\r第二行")
+
+        self.storage.list_diet_records = boom
+        buffer = io.StringIO()
+        with contextlib.redirect_stderr(buffer):
+            self.call("GET", "/api/risk/current")
+        self.assertIn("RuntimeError: 假的\\x0d第二行", buffer.getvalue().splitlines())
 
 
 if __name__ == "__main__":

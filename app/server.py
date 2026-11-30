@@ -25,6 +25,7 @@
 
 import json
 import re
+import sys
 import threading
 import traceback
 from datetime import datetime
@@ -47,6 +48,9 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 COOKIE_NAME = "admin_token"
 ADMIN_API = "/api/admin"
+# D-110：log 中換行以外的控制字元轉成 \x..，避免請求內容偽造出假的 log 行
+_CONTROL_CHARS = {c: f"\\x{c:02x}" for c in (*range(0x20), *range(0x7F, 0xA0)) if c != 0x0A}
+
 NOTIFICATION_ACTION = re.compile(r"^/api/notifications/([^/]+)/(acknowledge|report)$")
 
 CONTENT_TYPES = {
@@ -156,7 +160,10 @@ class RequestHandler(BaseHTTPRequestHandler):
         try:
             handler()
         except Exception:
-            self.log_error("非預期錯誤：%s %s\n%s", self.command, self.path, traceback.format_exc())
+            self.log_error("非預期錯誤：%s %s", self.command, self.path)
+            # D-110：錯誤追蹤分行顯示；一次寫入，避免和其他請求的 log 交錯
+            lines = traceback.format_exc().rstrip("\n").split("\n")
+            sys.stderr.write("".join(line.translate(_CONTROL_CHARS) + "\n" for line in lines))
             try:
                 self._error(500, "server_error")
             except Exception:
