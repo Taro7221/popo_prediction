@@ -276,3 +276,29 @@
 
 ### 尚未處理
 - 頁面 `<title>` 與所有畫面文字留空：屬於畫面內容，於 T-60～T-62 依 D-062 處理。
+
+## 2026-11-30｜T-22：專案骨架與 config/settings.json
+
+### 使用者請我做的事
+- 建立專案骨架與 `config/settings.json`（PIN 與 `decisions.md` 中已決定的參數）。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-073，並更新 `design.md` 第 2、8、9 節）
+- DQ-11：參數放在 `config/settings.json`；MVP 階段**放進 git**，正式版更換 PIN 時改為不放進版本庫。
+- 尚未決定的數值寫 **null**，程式讀到就報錯，不以暫定值代替。
+- 訓練用隨機種子（D-057）＝ **42**。
+
+### 我產出的東西
+- 目錄骨架（design 第 8 節）：`app/`、`app/rules/`、`app/model/`、`devtools/`、`tests/`，各有空的 `__init__.py`；`config/`。
+- `config/settings.json`：每個參數寫成 `{"value": ..., "source": "出處"}`。
+  - 已決定（21 項）：PIN、時區、時窗 30 分鐘、計算上限 120 秒、補登上限 30 分鐘、重算 3 次、T_low 比例 0.5、提醒時間 0／5／10、飲水平均 7 天、W0 每日總量 1,500、每頁 10 筆、字體 24px、監控 20 次／低於 50%／00:00、Recall 0.8、Precision 0.7、切分 70／15／15、基準期與追蹤期各 14 天、種子 42。
+  - null（4 項）：`U`（D-062）、W0 的「每日餐次」（D-071）、`T_high`（D-012，由 T-54 產出）、K（D-062）。
+- `app/config.py`：`load_settings()` 讀取設定檔；缺 `value` 或缺出處時報 `SettingsError`；讀到 null 時報 `UndecidedValueError`，訊息包含參數名稱與出處。
+- `tests/test_settings.py`（先寫測試，確認失敗後才寫程式）：13 項。逐一對照每個值與出處；檢查設定檔沒有測試沒列到的參數；PIN 是字串（保留開頭的 0）。
+
+### 驗證
+- `.venv/Scripts/python -m unittest discover -s tests -t .`：13 項全部通過。
+
+### 尚未處理
+- 模擬資料的參數依 `simulation-plan.md` 另外放在 `config/simulation.json`，留給 T-50。
+- SQLite 資料庫的檔名與位置沒有決策（D-022、D-059 只寫「本機一個 `.db` 檔」），留給 T-30 時再問。
+- 時窗 30 分鐘的出處寫 D-010（「換算成未來 30 分鐘內的機率」）；同一個數字也出現在規格書，沒有另外加 REQ 編號。

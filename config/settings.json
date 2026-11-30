@@ -1,0 +1,51 @@
+{
+  "admin": {
+    "pin": { "value": "0000", "source": "D-065" }
+  },
+  "time": {
+    "timezone": { "value": "Asia/Taipei", "source": "D-040" }
+  },
+  "risk": {
+    "window_minutes": { "value": 30, "source": "D-010" },
+    "compute_timeout_seconds": { "value": 120, "source": "D-009" },
+    "late_entry_limit_minutes": { "value": 30, "source": "D-049" },
+    "max_retries": { "value": 3, "source": "D-053" },
+    "t_high": { "value": null, "source": "D-012" },
+    "t_low_ratio": { "value": 0.5, "source": "D-043" }
+  },
+  "notification": {
+    "reminder_offsets_minutes": { "value": [0, 5, 10], "source": "D-016" }
+  },
+  "water": {
+    "average_days": { "value": 7, "source": "D-046" },
+    "upper_limit_ml": { "value": null, "source": "D-062" },
+    "default_daily_ml": { "value": 1500, "source": "D-071" },
+    "default_meals_per_day": { "value": null, "source": "D-071" }
+  },
+  "bowel_log": {
+    "page_size": { "value": 10, "source": "D-054" }
+  },
+  "ui": {
+    "min_font_px": { "value": 24, "source": "D-013" }
+  },
+  "monitoring": {
+    "window_notifications": { "value": 20, "source": "D-068" },
+    "alert_precision_below": { "value": 0.5, "source": "REQ-5-12" },
+    "recompute_time": { "value": "00:00", "source": "D-068" }
+  },
+  "evaluation": {
+    "target_recall": { "value": 0.8, "source": "REQ-4-05" },
+    "target_precision": { "value": 0.7, "source": "REQ-4-06" }
+  },
+  "split": {
+    "ratios": { "value": [0.7, 0.15, 0.15], "source": "D-044" }
+  },
+  "incontinence": {
+    "baseline_days": { "value": 14, "source": "D-058" },
+    "followup_days": { "value": 14, "source": "D-058" }
+  },
+  "training": {
+    "seed": { "value": 42, "source": "D-073" },
+    "early_stopping_patience": { "value": null, "source": "D-062" }
+  }
+}
