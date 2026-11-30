@@ -43,7 +43,7 @@ function readContent(name: string) {
 }
 const TEXT = readContent("ui-text.zh-TW.json");
 const FOOD = readContent("food-examples.json");
-const SETTINGS = { min_font_px: 24, water_upper_limit_ml: 2000, late_entry_limit_minutes: 30, window_minutes: 30 };
+const SETTINGS = { min_font_px: 24, water_upper_limit_ml: 2000, late_entry_limit_minutes: 30, window_minutes: 30, notification_poll_ms: 30000 };
 const UI = { text: TEXT, food_examples: FOOD, icons: {}, settings: SETTINGS };
 
 // ---- 假的伺服器
@@ -63,6 +63,8 @@ function server(routes: Record<string, Handler>, elderExists = true) {
     if (key === "GET /api/elder") return json(200, elderExists ? { exists: true, nickname: "測試" } : { exists: false });
     if (key === "GET /api/bowel-logs") return json(200, { items: [], page: 1, total_pages: 0 });
     if (key === "GET /api/incontinence/daily") return json(200, { date: "2026-11-30", count: 0 });
+    if (key === "GET /api/notifications/current") return json(200, { notification: null }); // T-61（D-108）
+    if (key === "GET /api/risk/current") return json(200, { state: "no_diet_record", risk: null });
     throw new Error(`沒有預期的呼叫：${key}`);
   });
   return { fetch: fn as unknown as typeof fetch, calls };
@@ -160,6 +162,7 @@ describe("主畫面", () => {
     expect(root.querySelector('[data-nav="diet"]')?.textContent).toBe(TEXT.app.nav_diet);
     expect(root.querySelector('[data-nav="bowel"]')?.textContent).toBe(TEXT.app.nav_bowel);
     expect(root.querySelector('[data-nav="diary"]')?.textContent).toBe(TEXT.app.nav_diary);
+    expect(root.querySelector('[data-nav="risk"]')?.textContent).toBe(TEXT.app.nav_risk); // D-108
     expect(document.title).toBe(TEXT.app.title);
     expect(document.documentElement.style.fontSize).toBe(`${SETTINGS.min_font_px}px`);
     expect(requireApp().fontSizeViolations(document.body, SETTINGS.min_font_px)).toEqual([]);
@@ -320,7 +323,7 @@ describe("飲食紀錄", () => {
     submit("diet");
     await vi.waitFor(() => expect(statusText()).toBe(TEXT.diet_form.saved));
     const actions = [...root.querySelectorAll("button")].map((b) => b.getAttribute("data-action") ?? b.getAttribute("data-nav") ?? b.type);
-    expect(actions.every((a) => ["diet", "bowel", "diary", "food-help", "submit"].includes(a))).toBe(true);
+    expect(actions.every((a) => ["diet", "risk", "bowel", "diary", "food-help", "submit"].includes(a))).toBe(true);
   });
 });
 

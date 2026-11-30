@@ -59,10 +59,14 @@ def shown_times(
     return [t for i, t in enumerate(times) if i == 0 or t < acknowledged_at]
 
 
+def in_progress_until(first_notified_at: datetime) -> datetime:
+    """D-077、D-108：進行中的最後一刻（含），不看提醒有沒有被取消。"""
+    return first_notified_at + max(_offsets())
+
+
 def is_in_progress(first_notified_at: datetime, now: datetime) -> bool:
     """D-077：第 0 分鐘到最後一次排定的再提醒（含）為進行中。"""
-    last = first_notified_at + max(_offsets())
-    return first_notified_at <= now <= last
+    return first_notified_at <= now <= in_progress_until(first_notified_at)
 
 
 def on_new_result(

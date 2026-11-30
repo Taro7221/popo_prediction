@@ -1,4 +1,5 @@
-// F1 前端：建立長者、飲食紀錄、排便日誌、查看日誌（分頁）、每日失禁（T-60）
+// F1 前端：建立長者、飲食紀錄、排便日誌、查看日誌（分頁）、每日失禁（T-60）；
+//          目前狀況（風險、回報）、通知與 0／5／10 分鐘再提醒（T-61、D-107、D-108）
 // - 畫面文字一律來自 /api/ui 的 text、food_examples；數值來自 settings（D-102、D-104）。
 // - 程式中不寫死文字或數字；不實作規則，檢查一律交給伺服器（design B5）。
 // - 送出時間由伺服器決定；時間以 ISO 8601 送出，伺服器換算成台北時間（D-104）。
@@ -11,10 +12,25 @@ interface Ui {
   text: Dict;
   food_examples: Dict;
   icons: Record<string, string>;
-  settings: { min_font_px: number; water_upper_limit_ml: number; late_entry_limit_minutes: number; window_minutes: number };
+  settings: {
+    min_font_px: number;
+    water_upper_limit_ml: number;
+    late_entry_limit_minutes: number;
+    window_minutes: number;
+    notification_poll_ms: number;
+  };
 }
 
-type View = "setup" | "diet" | "bowel" | "diary";
+type View = "setup" | "diet" | "risk" | "bowel" | "diary";
+
+interface Note {
+  id: number;
+  scheduled_times: string[];
+  shown_times: string[];
+  in_progress_until: string;
+  acknowledged_at: string | null;
+  report: { option: string; reported_at: string } | null;
+}
 
 // 「刺激性」在 content 的鍵是 irritant，API 欄位是 stimulant（D-104）
 const DIET_FIELDS: Array<{ api: string; content: string }> = [
@@ -111,15 +127,26 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
   const nav = el("nav", { className: "app-nav" });
   const main = el("main", { className: "app-main" });
 
-  function show(view: View): void {
+  // 目前顯示中的「目前狀況」分頁要在通知更新時重畫回報區
+  let renderReport: (() => void) | null = null;
+
+  function show(view: View, saved: string[] = []): void {
     nav.hidden = view === "setup";
+    renderReport = null;
     if (view === "setup") main.replaceChildren(setupView());
     else if (view === "diet") main.replaceChildren(dietView());
+    else if (view === "risk") main.replaceChildren(riskView(saved));
     else if (view === "bowel") main.replaceChildren(bowelView());
     else main.replaceChildren(diaryView());
   }
 
-  for (const [view, label] of [["diet", t.app.nav_diet], ["bowel", t.app.nav_bowel], ["diary", t.app.nav_diary]] as const) {
+  const navItems = [
+    ["diet", t.app.nav_diet],
+    ["risk", t.app.nav_risk],
+    ["bowel", t.app.nav_bowel],
+    ["diary", t.app.nav_diary],
+  ] as const;
+  for (const [view, label] of navItems) {
     const button = el("button", { type: "button", "data-nav": view }, label);
     button.addEventListener("click", () => show(view));
     nav.append(button);
@@ -236,10 +263,13 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       const result = await send("/api/diet-records", body, area);
       if (result === null) return;
       if (result.ok) {
-        area.status.textContent = f.saved;
+        // D-108：成功後切到「目前狀況」，並立刻查通知
+        const saved: string[] = [f.saved];
         if (result.data.risk?.status === "not_computed") {
-          area.status.append(el("br"), fill(t.validation.late_entry, { minutes: ui.settings.late_entry_limit_minutes }));
+          saved.push(fill(t.validation.late_entry, { minutes: ui.settings.late_entry_limit_minutes }));
         }
+        show("risk", saved);
+        void checkNotification();
         return;
       }
       const d = result.data;
@@ -377,5 +407,193 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
     return section;
   }
 
+  // ---- 目前狀況：風險與回報（D-108）
+  function riskView(saved: string[]): HTMLElement {
+    const r = t.risk;
+    const status = el("p", { role: "status", className: "msg-ok" });
+    saved.forEach((line, index) => {
+      if (index > 0) status.append(el("br"));
+      status.append(line);
+    });
+    const riskBox = el("div", { className: "stack" });
+    const reportBox = el("div");
+    const section = el("section", { "data-view": "risk", className: "stack" },
+      el("h1", {}, t.app.nav_risk), status, riskBox, reportBox);
+
+    function renderRisk(state: string, risk: Dict | null): void {
+      const message = (text: string) => el("p", { "data-risk": "message" }, text);
+      if (state === "no_diet_record" || risk === null) {
+        riskBox.replaceChildren(message(r.no_diet_record));
+      } else if (risk.status === "ok") {
+        riskBox.replaceChildren(
+          el("h2", { "data-risk": "title" }, fill(r.title, { minutes: ui.settings.window_minutes })),
+          el("p", { "data-risk": "probability" }, fill(r.probability, { percent: risk.percent_text })),
+          el("p", { "data-risk": "level" }, r.level_label, " ", risk.level),
+          el("p", { "data-risk": "start" }, fill(r.start_time, { time: formatTime(risk.window_start, t.diary.time_format) })),
+        );
+      } else if (risk.status === "failed") {
+        riskBox.replaceChildren(message(r.unavailable)); // D-028
+        if (risk.retry_available) {
+          const retry = el("button", { type: "button", "data-action": "retry" }, r.retry);
+          retry.addEventListener("click", () => void doRetry());
+          riskBox.append(retry);
+        }
+      } else if (risk.status === "gave_up") {
+        riskBox.replaceChildren(message(r.gave_up)); // D-053
+      } else {
+        riskBox.replaceChildren(message(r.not_computed));
+      }
+    }
+
+    async function load(): Promise<void> {
+      try {
+        const data = (await (await api("/api/risk/current")).json()) as Dict;
+        renderRisk(data.state, data.risk);
+      } catch {
+        riskBox.replaceChildren(el("p", { role: "alert" }, t.errors.unavailable));
+      }
+      section.setAttribute("data-loaded", "");
+    }
+
+    async function doRetry(): Promise<void> {
+      try {
+        const response = await api("/api/risk/retry", {});
+        const data = (await response.json()) as Dict;
+        if (response.ok) renderRisk(data.risk.status, data.risk);
+        else await load();
+      } catch {
+        riskBox.replaceChildren(el("p", { role: "alert" }, t.errors.unavailable));
+      }
+      void checkNotification();
+    }
+
+    // 回報最新一則通知；已回報就只顯示結果，不能修改（D-029）
+    function report(): void {
+      const note = currentNote;
+      if (note === null) {
+        reportBox.replaceChildren();
+        return;
+      }
+      const rp = t.report;
+      const panel = (...children: Array<Node | string>) =>
+        el("div", { "data-panel": "report", className: "stack" }, el("h2", {}, t.notification.report), ...children);
+      if (note.report !== null) {
+        reportBox.replaceChildren(panel(el("div", { "data-report": "done" }, el("p", {}, rp.saved), el("p", {}, note.report.option))));
+        return;
+      }
+      const alert = el("p", { role: "alert", className: "msg-error" });
+      const form = el("form", { "data-form": "report", className: "stack" },
+        el("fieldset", {},
+          el("legend", {}, rp.title),
+          ...(rp.options as string[]).map((option) =>
+            el("label", { className: "choice" }, el("input", { type: "radio", name: "option", value: option }), option),
+          ),
+        ),
+        el("button", { type: "submit" }, rp.submit),
+        alert,
+      );
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        alert.textContent = "";
+        try {
+          const response = await api(`/api/notifications/${note.id}/report`, { option: checkedValue(form, "option") });
+          const data = (await response.json()) as Dict;
+          if (response.ok) {
+            await checkNotification();
+            return;
+          }
+          if (data.error === "no_option") alert.textContent = rp.no_option;
+          else if (data.error === "already_reported") alert.textContent = rp.already_reported;
+          else alert.textContent = t.errors.unavailable;
+        } catch {
+          alert.textContent = t.errors.unavailable;
+        }
+      });
+      reportBox.replaceChildren(panel(form));
+    }
+
+    renderReport = report;
+    report();
+    void load();
+    return section;
+  }
+
+  // ---- 通知與再提醒（D-077、D-107、D-108）：時間一律由伺服器提供，前端不計算
+  let currentNote: Note | null = null;
+  let timers: Array<ReturnType<typeof setTimeout>> = [];
+  let dialog: HTMLElement | null = null;
+  let dialogNoteId: number | null = null;
+  let checks = 0;
+
+  function closeDialog(): void {
+    dialog?.remove();
+    dialog = null;
+    dialogNoteId = null;
+  }
+
+  // 顯示通知；已經顯示時只更新是哪一個時間的提醒
+  function showDialog(note: Note, shownAt: string): void {
+    if (dialog === null || dialogNoteId !== note.id) {
+      closeDialog();
+      const chosen = t.notification.candidates[t.notification.selected];
+      const icon = el("div", { "data-notify": "icon" });
+      icon.innerHTML = ui.icons[chosen.icon] ?? "";
+      const acknowledge = el("button", { type: "button", "data-action": "acknowledge" }, t.notification.acknowledge);
+      acknowledge.addEventListener("click", () => void doAcknowledge(note.id));
+      dialog = el("div", { "data-dialog": "notification", role: "alertdialog", className: "notify stack" },
+        icon,
+        el("p", { "data-notify": "text" }, chosen.text),
+        acknowledge,
+      );
+      dialogNoteId = note.id;
+      root.append(dialog);
+    }
+    dialog.setAttribute("data-shown-at", shownAt);
+  }
+
+  function applyNote(note: Note | null): void {
+    timers.forEach((id) => clearTimeout(id));
+    timers = [];
+    currentNote = note;
+    renderReport?.();
+    if (note === null || note.acknowledged_at !== null) {
+      closeDialog();
+      return;
+    }
+    const now = Date.now();
+    const reached = note.shown_times.filter((time) => Date.parse(time) <= now);
+    const latest = reached[reached.length - 1];
+    const showing = dialogNoteId === note.id;
+    // 已在顯示就留著直到按「知道了」；還沒顯示的，只在進行中範圍內顯示（第 10 分鐘以後才打開就不顯示）
+    if (latest !== undefined && (showing || now <= Date.parse(note.in_progress_until))) showDialog(note, latest);
+    else if (!showing) closeDialog();
+    for (const time of note.shown_times.filter((value) => Date.parse(value) > now)) {
+      timers.push(setTimeout(() => showDialog(note, time), Date.parse(time) - now));
+    }
+  }
+
+  async function checkNotification(): Promise<void> {
+    try {
+      const data = (await (await api("/api/notifications/current")).json()) as Dict;
+      applyNote((data.notification ?? null) as Note | null);
+    } catch {
+      // 查不到就等下一次輪詢
+    }
+    checks += 1;
+    root.setAttribute("data-notify-checks", String(checks));
+  }
+
+  async function doAcknowledge(id: number): Promise<void> {
+    closeDialog();
+    try {
+      await api(`/api/notifications/${id}/acknowledge`, {});
+    } catch {
+      // 送不出去時，下一次查詢會依伺服器的狀態再顯示
+    }
+    await checkNotification();
+  }
+
   show(elderExists ? "diet" : "setup");
+  void checkNotification();
+  setInterval(() => void checkNotification(), ui.settings.notification_poll_ms); // D-108
 }

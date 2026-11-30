@@ -295,6 +295,7 @@ class TestNotifications(AppApiTestCase):
         _, data = self.get("/api/notifications/current")
         self.assertEqual(data["notification"], {
             "id": n, "meal_time": iso(at(-1)), "scheduled_times": scheduled, "shown_times": scheduled,
+            "in_progress_until": iso(notification.in_progress_until(NOW)),  # D-108
             "acknowledged_at": None, "report": None,
         })
         self.clock.now = at(2)
@@ -324,6 +325,7 @@ class TestUi(AppApiTestCase):
             "water_upper_limit_ml": settings.get("water.upper_limit_ml"),
             "late_entry_limit_minutes": settings.get("risk.late_entry_limit_minutes"),
             "window_minutes": settings.get("risk.window_minutes"),
+            "notification_poll_ms": settings.get("ui.notification_poll_seconds") * 1000,  # D-108
         })
         icons = {f"icons/{p.name}": p.read_text(encoding="utf-8") for p in (ROOT / "content" / "icons").glob("*.svg")}
         self.assertEqual(data["icons"], icons)

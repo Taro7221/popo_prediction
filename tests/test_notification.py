@@ -14,6 +14,8 @@ R7 的介面（本測試同時定義）：
     按鈕時間 ≤ 排定時間，就取消那一次與之後的提醒（D-051）。
 - is_in_progress(first_notified_at, now) -> bool
     第 0 分鐘到第 10 分鐘（含）為進行中，不看有沒有人按、提醒有沒有被取消（D-077）。
+- in_progress_until(first_notified_at) -> datetime
+    進行中的最後一刻（第一次通知＋最後一次排定的再提醒間隔，含）；is_in_progress 用它判斷（D-077、D-108）。
 - on_new_result(level, active_first_notified_at, now) -> "new_notification"／"reuse"／"no_notification"
     active_first_notified_at 是目前通知的第一次通知時間，沒有則 None（D-027、D-077）。
 
@@ -145,6 +147,14 @@ class TestNewResultDuringNotification(NotificationTestCase):
         self.assertEqual(self.shown(first=first), [clock(12, 25)])
         self.assertTrue(notification.is_in_progress(first, clock(12, 34)))
         self.assertEqual(notification.on_new_result("高", first, clock(12, 34)), "reuse")
+
+    def test_in_progress_until_is_minute_10(self):
+        """D-108：前端用這個時間判斷通知是否還要顯示。"""
+        self.assertEqual(notification.in_progress_until(FIRST), after(10))
+
+    def test_in_progress_until_ignores_cut_reminders(self):
+        """再提醒都被取消時仍是第 10 分鐘（與 TC-R7-21 相同）。"""
+        self.assertEqual(notification.in_progress_until(clock(12, 25)), clock(12, 35))
 
     def test_new_high_without_active_notification(self):
         self.assertEqual(notification.on_new_result("高", None, after(0)), "new_notification")

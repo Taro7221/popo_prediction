@@ -21,7 +21,7 @@ from app.config import load_settings
 from app.risk_service import _iso, _parse_time
 from app.rules.bowel_log import validate_bowel_log
 from app.rules.incontinence_stats import daily_incontinence_count
-from app.rules.notification import scheduled_times, shown_times
+from app.rules.notification import in_progress_until, scheduled_times, shown_times
 from app.rules.report_label import validate_report
 from app.storage import AlreadyReportedError, SecondElderError, Storage, UnknownNotificationError
 
@@ -168,6 +168,7 @@ class AppService:
             "meal_time": _iso(meal),
             "scheduled_times": [_iso(t) for t in scheduled_times(first, meal)],
             "shown_times": [_iso(t) for t in shown_times(first, meal, acknowledged)],
+            "in_progress_until": _iso(in_progress_until(first)),  # D-108
             "acknowledged_at": _iso(acknowledged),
             "report": None if report is None else {"option": report["option"], "reported_at": _iso(report["reported_at"])},
         }}
@@ -190,5 +191,6 @@ class AppService:
                 "water_upper_limit_ml": settings.get("water.upper_limit_ml"),
                 "late_entry_limit_minutes": settings.get("risk.late_entry_limit_minutes"),
                 "window_minutes": settings.get("risk.window_minutes"),
+                "notification_poll_ms": settings.get("ui.notification_poll_seconds") * 1000,  # D-108：前端不換算
             },
         }

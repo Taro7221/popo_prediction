@@ -31,6 +31,7 @@ DECIDED = [
     ("water.default_daily_ml", 1500, "D-071"),
     ("bowel_log.page_size", 10, "D-054"),
     ("ui.min_font_px", 24, "D-013"),
+    ("ui.notification_poll_seconds", 30, "D-108"),
     ("monitoring.window_notifications", 20, "D-068"),
     ("monitoring.alert_precision_below", 0.5, "REQ-5-12"),
     ("monitoring.recompute_time", "00:00", "D-068"),

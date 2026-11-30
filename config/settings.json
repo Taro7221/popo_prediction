@@ -35,7 +35,8 @@
     "page_size": { "value": 10, "source": "D-054" }
   },
   "ui": {
-    "min_font_px": { "value": 24, "source": "D-013" }
+    "min_font_px": { "value": 24, "source": "D-013" },
+    "notification_poll_seconds": { "value": 30, "source": "D-108" }
   },
   "monitoring": {
     "window_notifications": { "value": 20, "source": "D-068" },

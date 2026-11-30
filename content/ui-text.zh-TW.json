@@ -74,7 +74,7 @@
   },
   "risk": {
     "title": "未來 {minutes} 分鐘",
-    "probability": "排便機率 {percent}%",
+    "probability": "排便機率 {percent}",
     "level_label": "風險",
     "level_high": "高",
     "level_mid": "中",
@@ -99,9 +99,13 @@
       "C": {
         "icon": "icons/notify-c-walk.svg",
         "text": "該起身走走了"
+      },
+      "D": {
+        "icon": "icons/notify-b-bell.svg",
+        "text": "該去放鬆一下囉"
       }
     },
-    "selected": null,
+    "selected": "D",
     "acknowledge": "知道了",
     "report": "回報結果"
   },

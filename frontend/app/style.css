@@ -11,3 +11,6 @@ input, button, select, textarea { font: inherit; }
 .dialog { border: 2px solid currentColor; padding: 1rem; }
 .diary td, .diary th { border: 1px solid #9ca3af; padding: 0.5rem; }
 .pager { display: flex; gap: 1rem; align-items: center; }
+/* D-108：通知蓋住整個畫面，按「知道了」才關閉 */
+.notify { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; text-align: center; z-index: 10; }
+.notify [data-notify="icon"] svg { width: 8rem; height: 8rem; }

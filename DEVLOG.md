@@ -1226,3 +1226,36 @@
 
 ### 驗證
 - 全部 Python 測試 454 項通過；`npm test` 66 項通過；型別檢查沒有錯誤；`npm run build` 成功。
+
+## 2026-11-30｜T-61 F1 前端：風險顯示、通知與回報、0／5／10 分鐘再提醒（D-107、D-108）
+
+### 使用者請我做的事
+- 繼續還沒完成的任務。T-72（人工審查）需要組員與不知情的人，Claude 做不了；T-71 要等 T-61，所以做 T-61。
+
+### 決定
+- D-107：通知文字「該去放鬆一下囉」（使用者指定）、圖案用候選 B 的鈴鐺；使用者表示正式定案。`content/` 新增候選 D 並設為 `selected`。T-72 的人工審查仍要組內完成，不打勾。
+- D-108（使用者採用 Claude 的建議）：
+  - 開頁、送出飲食紀錄或重新計算後立刻查通知，另外每 30 秒查一次（`ui.notification_poll_seconds`）。
+  - 通知在「已到的提醒時間 ≤ 現在 ≤ 進行中結束」且沒按過「知道了」時全畫面顯示；顯示後留著直到按「知道了」；第 5、10 分鐘依伺服器的 `shown_times` 再提醒。
+  - 新增「目前狀況」分頁（風險＋回報）；送出飲食紀錄成功後自動切過去。
+  - Claude 補充：R7 新增 `in_progress_until`，通知 API 多回傳這個欄位（再提醒被取消時，`scheduled_times` 的最後一個會早於第 10 分鐘）；`risk.probability` 去掉重複的「%」。
+
+### 我做的事
+- 先改文件：`decisions.md`（D-107、D-108、待確認表第 4 項）、`content/ui-text.zh-TW.json`、`content/README.md`、`content/preview.html`、`config/settings.json`、`tasks.md`。
+- 先寫測試並確認失敗：`tests/test_notification.py`（2 項）、`tests/test_app_api.py`（2 項欄位）、`tests/test_settings.py`（參數清單）、`frontend/tests/app.test.ts`（假伺服器預設回應、導覽多「目前狀況」）、新檔 `frontend/tests/app_risk.test.ts`（20 項）。
+- 實作：`app/rules/notification.py` 新增 `in_progress_until`、`is_in_progress` 改用它；`app/app_service.py` 回傳 `in_progress_until` 與 `notification_poll_ms`；`frontend/app/app.ts` 新增目前狀況分頁、回報、通知與再提醒計時；`frontend/app/style.css` 新增全畫面通知樣式。
+- 實作前記錄測試檔的 SHA-256。實作後有 3 項是測試本身的問題，**經使用者同意**修改測試：
+  - `app.test.ts` TC-R1-23 的允許按鈕清單加 `"risk"`（新的導覽按鈕）。
+  - `app_risk.test.ts` 圖案比對改成先放進 DOM 再比（jsdom 會把 `<path/>` 改寫成 `<path></path>`）。
+  - `app_risk.test.ts` 輪詢測試改成檢查 `setInterval` 以設定的毫秒數註冊、推 30 秒後新通知出現（`vi.waitFor` 會推動假時鐘，「差 1 毫秒」的判斷不準）。
+  - 修改後重新記錄這兩個檔的 SHA-256 並確認沒有再變動；三個 Python 測試檔與實作前相同。
+
+### 驗證
+- 全部 Python 測試 456 項通過；`npm test` 86 項通過；型別檢查沒有錯誤；`npm run build` 成功。
+
+### 已知限制
+- 尚未在真正的瀏覽器中操作；手機瀏覽器在背景時計時器可能被暫停（L7）。
+- 通知文字尚未經過 D-061 的審查（T-72）。
+
+### 尚未處理
+- T-71（範例情境整合測試）、T-72（通知文字人工審查）。
