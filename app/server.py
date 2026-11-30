@@ -16,6 +16,7 @@
 - D-087：PUT、PATCH、DELETE（任何路徑）一律 405 {"error": "method_not_allowed"}。
 - D-101：POST /api/diet-records、GET /api/risk/current、POST /api/risk/retry（流程在 app/risk_service.py）；
   資料庫第一次用到時才開啟；沒有模型檔時照樣啟動，計算一律失敗。
+- D-105：GET /api/admin/summary（需登入）→ 後台四項內容（流程在 app/admin_service.py）。
 - D-102、D-103：長者、排便日誌、每日失禁、通知按鈕與回報、目前通知、畫面內容（流程在 app/app_service.py）。
 
 各功能的 API 在對應任務（T-30 之後）加入。
@@ -33,6 +34,7 @@ from typing import Any, Callable, Optional
 from urllib.parse import parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
+from app import admin_service
 from app.admin_auth import AdminSessions
 from app.app_service import AppService
 from app.config import load_settings
@@ -90,6 +92,8 @@ class AppServer(ThreadingHTTPServer):
             clock = lambda: datetime.now(zone)  # noqa: E731
         if model_dir is None:
             model_dir = PROJECT_DIR / load_settings().get("storage.model_dir")
+        self.model_dir = Path(model_dir)
+        self.clock = clock
         try:
             self.model, h0 = load_model(model_dir)
         except (OSError, ValueError, KeyError):
@@ -246,6 +250,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         if method == "GET" and path == ADMIN_API + "/session":
             self._json(200, {"logged_in": True})
+            return
+        if method == "GET" and path == ADMIN_API + "/summary":
+            server = self.server
+            self._service(lambda: (200, admin_service.summary(server.get_storage(), server.clock(), server.model_dir)))
             return
         self._error(404, "not_found")
 
