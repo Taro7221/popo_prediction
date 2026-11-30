@@ -444,3 +444,34 @@
 - TC-R7-10 畫面顯示「低」屬於 R6／F1（T-39、T-61）。
 - TC-R7-11～14 於 T-61 測試；TC-R7-15 為人工審查（T-72）。
 - 補登時第一次通知能不能發，依 D-049 與 TQ-16（T-40）。
+
+## 2026-11-30｜T-37：R4 Breslow 估計與機率換算
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_probability.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-078）
+- T-37 **同時實作 Breslow 估計**與機率換算。
+- 第 30 分鐘的排便**算進** H0(30)；同一時間點被截斷的餐次**算在**觀察中。
+- H0 用**訓練集＋驗證集**估計。
+- exp(r) 溢位時機率**視為 1**。
+
+### 我產出的東西
+- `test-cases.md`：新增 TC-R4-05～11（Breslow 估計，附人工推算）、TC-R4-12（r＝1000）；`design.md` R4、`tasks.md` T-37／T-52 同步更新。
+- `tests/test_probability.py`：15 項（TC-R4-01～12，另加三項：r 極小時為 0、預設時窗讀自設定檔、餐次順序不影響結果）。
+- `app/rules/probability.py`：
+  - `baseline_cumulative_hazard(durations, events, risk_scores, horizon_minutes=None)`：Breslow 估計；加總用 `math.fsum`，結果不受加總順序影響。
+  - `event_probability(h0, r)`：H0＝0 時直接回傳 0（避免 0 × ∞）；exp(r) 溢位時回傳 1；其他情況用 `-expm1(-H0·exp(r))`。
+  - `convert(h0, r, meal_time)`：機率與時窗（從進食時間起算，長度讀自設定檔）。
+
+### 驗證
+- 實作前：15 項全部失敗（原因都是「尚未實作」）。
+- 實作後：`tests.test_probability` 15 項通過；全部 Python 測試 101 項通過；前端型別檢查沒有錯誤、`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_probability.py` 在實作前後沒有被修改。
+
+### 尚未處理
+- H0 只用訓練集＋驗證集估計，要由 T-52 落實（已寫進 `tasks.md` T-52）。
+- Breslow 原始文獻待查證（D-010、D-062 C-08）。
+- 顯示成整數百分比（TC-R4-01 的 18%）屬於 R6（T-39）。
+- r 為 NaN 或無限大時 R4 不擋，由 R5 判為不通過（T-38）；三個清單長度不同時報錯，沒有對應的測試。

@@ -45,7 +45,7 @@
 | [x] | T-34 R8 回報與標籤 | `test_report_label.py` | TC-R8-01～10、13 | —（D-075） |
 | [x] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～09、TC-000 步驟 10 | —（D-076；期間比較移到 T-43） |
 | [x] | T-36 R7 通知排程 | `test_notification.py` | TC-R7-01～10、16～21 | —（D-077；TC-R7-11 移到 T-61） |
-| [ ] | T-37 R4 機率換算（Breslow） | `test_probability.py` | TC-R4-01～04 | — |
+| [x] | T-37 R4 機率換算（Breslow） | `test_probability.py` | TC-R4-01～12 | —（D-078） |
 | [ ] | T-38 R5 模型輸出檢查 | `test_output_check.py` | TC-R5-01～12 | — |
 | [ ] | T-39 R6 風險等級與顯示 | `test_risk_level.py` | TC-R6-01～08 | DQ-10（decimal） |
 | [ ] | T-40 R10 風險計算流程 | `test_risk_pipeline.py` | TC-R10-01～08 | TQ-16（剛好 30 分鐘） |
@@ -62,7 +62,7 @@
 |---|---|---|---|---|
 | [ ] | T-50 R13 模擬資料產生器 | `test_simulate.py` | NFR-03；`simulation-plan.md` S-1～S-6、S-5b、S-5c | —（D-071 已解除） |
 | [ ] | T-51 R14 資料切分 | `test_split.py` | TC-R14-01～03 | — |
-| [ ] | T-52 M1 DeepSurv 訓練、M2 推論 | — | — | T-50；K 值（D-062，C-13） |
+| [ ] | T-52 M1 DeepSurv 訓練、M2 推論；以訓練集＋驗證集呼叫 R4 估計 H0(30)，測試集不參與（D-078） | — | — | T-50；K 值（D-062，C-13） |
 | [ ] | T-53 R16 評估 | `test_evaluate.py` | TC-R16-01～06 | — |
 | [ ] | T-54 R15 門檻搜尋（產出 `T_high`，寫入 `decisions.md`） | `test_threshold_search.py` | TC-R15-01～04 | T-52、T-53 |
 
