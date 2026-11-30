@@ -1,2 +1,7 @@
-// 畫面內容於後續任務實作（T-60～T-62）
-export {};
+// F2 後台入口：只呼叫 startAdmin（D-089）
+import { startAdmin } from "./admin";
+
+const root = document.getElementById("root");
+if (root !== null) {
+  void startAdmin(root, window.fetch.bind(window));
+}

@@ -743,3 +743,37 @@
 
 ### 尚未處理
 - T-55：實際的 `T_high` 要等 T-52 訓練出模型。
+
+## 2026-11-30｜T-62：F2 後台畫面（PIN 登入、四區塊骨架）
+
+### 使用者請我做的事
+1. 先只寫測試，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-089）
+- T-62 **先做登入＋四區塊骨架**；四項內容的資料顯示另列 **T-63**（等 T-40、T-43、T-55）。
+- 畫面文字照 Claude 的建議（「後台登入」「PIN 碼」「登入」「PIN 碼錯誤」「無法連線，請稍後再試」「尚無資料」、四個區塊標題、頁面標題「後台監測」）。
+- **D-013 的 24px 不適用後台**（使用者選擇）。
+- 前端不檢查、不保存 PIN。
+
+### 我產出的東西
+- `decisions.md` D-089；`test-cases.md` 新增 TC-F2-01～06、TC-R12-01 註明不含後台；`design.md` F2、`tasks.md` T-62／T-63 同步更新。
+- `frontend/tests/admin.test.ts`：14 項（TC-F2-01～06、TC-R19-01～02、TC-R18-08，另加：PIN 輸入框不顯示明碼、畫面文字、頁面標題、main.ts）。用假的 fetch，不需要啟動伺服器。
+- `frontend/admin/admin.ts`：`TEXT`、`startAdmin(root, fetch)`；全部用 `textContent` 建立畫面（不用 innerHTML）；送出後清空輸入框。
+- `frontend/admin/main.ts`：只呼叫 `startAdmin`；`frontend/admin/index.html` 標題「後台監測」。
+
+### 測試檔的修正（經使用者同意）
+- 寫測試時：第一版直接 import `admin.ts`，檔案不存在時 Vite 無法編譯整個測試檔；改為執行時才載入，讓每個案例各自顯示失敗（使用者確認測試前已改）。
+- 實作時：10 項失敗的原因是測試檔裡的假 fetch 工具對 Vitest 的唯讀屬性 `mock` 賦值，還沒執行到畫面程式就報錯。經使用者同意，只改了這一行：
+  - 改前：`return Object.assign(mock as unknown as typeof fetch, { mock: mock.mock });`
+  - 改後：`return mock as unknown as typeof fetch & { mock: typeof mock.mock };`
+  - 所有案例的預期結果都沒有改動；修改後重新記錄 SHA-256，之後沒有再動。
+
+### 驗證
+- 實作前：13 項失敗（11 項尚未實作，另 2 項為標題與 main.ts 尚未寫）；TC-R18-08 通過。
+- 實作後：`npm test` 21 項通過（後台 14 項＋原有 7 項）；`npm run typecheck` 沒有錯誤；`npm run build` 成功；全部 Python 測試 254 項通過。
+- 用實際編譯產出啟動伺服器，`/admin/` 回 200，標題為「後台監測」。
+
+### 尚未處理
+- T-63：四個區塊的資料顯示（等 T-40、T-43、T-55）。
+- 沒有登出按鈕（D-082 沒有登出 API）。
