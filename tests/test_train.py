@@ -226,8 +226,12 @@ class TestRows(TrainTestCase):
             self.assertEqual(row["features"], expected)
 
     def test_excluded_meals_are_exactly_those_needing_W0(self):
+        """W0 未決定時排除需要 W0 的餐次（D-092）；W0 決定後（D-097）不排除任何餐次。"""
         sim = small_sim()
         _, excluded = train.build_rows(sim, small_params())
+        if load_settings().is_decided("water.default_meals_per_day"):
+            self.assertEqual(excluded, [])
+            return
         history = {}
         for m in sim.meals:
             history.setdefault(m["elder_id"], []).append(m)

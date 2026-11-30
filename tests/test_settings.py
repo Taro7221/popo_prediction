@@ -51,14 +51,13 @@ DECIDED = [
     ("training.momentum", 0.9, "D-092"),
     ("training.max_epochs", 1000, "D-092"),
     ("training.early_stopping_patience", 20, "D-095"),
-    ("risk.t_high", 0.1592715180550952, "D-096"),
+    ("risk.t_high", 0.15376342145405156, "D-098"),
+    ("water.upper_limit_ml", 2000, "D-097"),
+    ("water.default_meals_per_day", 3, "D-097"),
 ]
 
 # 尚未決定的值：(鍵, 出處)
-UNDECIDED = [
-    ("water.upper_limit_ml", "D-062"),
-    ("water.default_meals_per_day", "D-071"),
-]
+UNDECIDED = []
 
 
 def _write_settings(data: dict) -> Path:
@@ -145,7 +144,9 @@ class TestLoader(unittest.TestCase):
     def test_is_decided(self):
         settings = load_settings()
         self.assertTrue(settings.is_decided("water.average_days"))
-        self.assertFalse(settings.is_decided("water.upper_limit_ml"))
+        path = _write_settings({"water": {"upper_limit_ml": {"value": None, "source": "D-062"}}})
+        self.addCleanup(path.unlink)
+        self.assertFalse(load_settings(path).is_decided("water.upper_limit_ml"))
 
 
 class TestSkeleton(unittest.TestCase):

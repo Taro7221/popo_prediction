@@ -19,7 +19,7 @@
     "compute_timeout_seconds": { "value": 120, "source": "D-009" },
     "late_entry_limit_minutes": { "value": 30, "source": "D-049" },
     "max_retries": { "value": 3, "source": "D-053" },
-    "t_high": { "value": 0.1592715180550952, "source": "D-096" },
+    "t_high": { "value": 0.15376342145405156, "source": "D-098" },
     "t_low_ratio": { "value": 0.5, "source": "D-043" }
   },
   "notification": {
@@ -27,9 +27,9 @@
   },
   "water": {
     "average_days": { "value": 7, "source": "D-046" },
-    "upper_limit_ml": { "value": null, "source": "D-062" },
+    "upper_limit_ml": { "value": 2000, "source": "D-097" },
     "default_daily_ml": { "value": 1500, "source": "D-071" },
-    "default_meals_per_day": { "value": null, "source": "D-071" }
+    "default_meals_per_day": { "value": 3, "source": "D-097" }
   },
   "bowel_log": {
     "page_size": { "value": 10, "source": "D-054" }
