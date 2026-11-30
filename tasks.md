@@ -43,7 +43,7 @@
 | [ ] | T-32 R2 飲水量補值 | `test_water_imputation.py` | TC-R2-01～07 | `W0`（D-062）：TC-R2-04、05 |
 | [x] | T-33 R3 排便日誌驗證 | `test_bowel_log.py` | TC-R3-01～16 | —（D-074） |
 | [x] | T-34 R8 回報與標籤 | `test_report_label.py` | TC-R8-01～10、13 | —（D-075） |
-| [ ] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～07、TC-000 步驟 10 | — |
+| [x] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～09、TC-000 步驟 10 | —（D-076；期間比較移到 T-43） |
 | [ ] | T-36 R7 通知排程 | `test_notification.py` | TC-R7-01～11 | — |
 | [ ] | T-37 R4 機率換算（Breslow） | `test_probability.py` | TC-R4-01～04 | — |
 | [ ] | T-38 R5 模型輸出檢查 | `test_output_check.py` | TC-R5-01～12 | — |
@@ -51,7 +51,7 @@
 | [ ] | T-40 R10 風險計算流程 | `test_risk_pipeline.py` | TC-R10-01～08 | TQ-16（剛好 30 分鐘） |
 | [ ] | T-41 R17 模型監控 | `test_monitoring.py` | TC-R17-01～09 | — |
 | [ ] | T-42 R18 後台登入 | `test_admin_auth.py` | TC-R18-01～08 | — |
-| [ ] | T-43 R19 後台資料彙整 | `test_admin_data.py` | TC-R19-01～05 | — |
+| [ ] | T-43 R19 後台資料彙整 | `test_admin_data.py` | TC-R19-01～05 | 「減少比例」計算方式（D-076） |
 | [ ] | T-44 R20 API 伺服器 | `test_server.py` | NFR-01 | — |
 
 ---

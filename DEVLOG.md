@@ -382,3 +382,34 @@
 - `unknown_option` 與 `training_label` 收到無效選項時報錯，這兩個行為沒有測試保證（使用者沒有選 TC-R8-12）。
 - D-052「沿用原通知的餐次採同一回報」：R8 只負責從回報推出標籤；把同一個標籤套到沿用通知的那一餐，要等通知與餐次的關聯（T-36 R7、T-30 R11）完成後處理，目前沒有案例。
 - TC-R8-10「日誌不連結任何通知」在資料庫結構上的落實，由 T-30（R11）測試。
+
+## 2026-11-30｜T-35：R9 每日失禁統計
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_incontinence_stats.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-076）
+- 回報「沒去—有排便」算在**第一次通知發出的時間**那一天。
+- 日誌「失禁＝是」算在排便時間那一天；「未記錄」且排便時間留空時，用**日誌送出的時間**。
+- 安裝 **`tzdata`**，讓 Windows 上的 Python 可以使用 Asia/Taipei。
+- 基準期與追蹤期的比較（AC-FR-10.3）**不在 T-35 做**，移到 T-43；「減少比例」的計算方式待確認。
+
+### 我產出的東西
+- `test-cases.md`：新增 TC-R9-08（跨午夜的回報）、TC-R9-09（「未記錄」且沒有時間）；`design.md` R9、`tasks.md` T-35／T-43 同步更新。
+- `requirements.txt`：加入 `tzdata==2026.6`。
+- `tests/test_incontinence_stats.py`：13 項（TC-R9-01～09、TC-R9-03 的 UTC 換算、TC-000 步驟 10，另加兩項：其他回報選項與沒有回報不計入、「未記錄」但失禁留空不計入）。
+- `app/rules/incontinence_stats.py`：`daily_incontinence_count(day, reports, bowel_logs)`。
+  - 是否算失禁的回報選項沿用 R8 的 `is_incontinence`，不重複寫規則。
+  - 時區讀自 `config/settings.json` 的 `time.timezone`，程式中沒有寫死。
+  - 時間沒有時區時會報錯。
+
+### 驗證
+- 實作前：13 項全部失敗（原因都是「尚未實作」）。
+- 實作後：`tests.test_incontinence_stats` 13 項通過；全部 Python 測試 67 項通過；前端型別檢查沒有錯誤、`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_incontinence_stats.py` 在實作前後沒有被修改。
+
+### 尚未處理
+- 「減少比例」的計算方式（D-076，T-43）。
+- 「時間沒有時區時報錯」沒有對應的測試。
+- TC-R9-01 與 TC-000 步驟 10 的資料相同，兩個測試都保留。

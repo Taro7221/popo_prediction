@@ -10,4 +10,5 @@ networkx==3.7
 setuptools==78.1.0
 sympy==1.14.0
 torch==2.15.0+cpu
+tzdata==2026.6
 typing_extensions==4.16.0
