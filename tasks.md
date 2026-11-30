@@ -27,7 +27,7 @@
 
 | | 任務 | 產出 | 阻塞 |
 |---|---|---|---|
-| [ ] | T-20 建立 Python 環境，安裝 PyTorch CPU；版本記入 DEVLOG | `requirements.txt` | — |
+| [x] | T-20 建立 Python 環境，安裝 PyTorch CPU；版本記入 DEVLOG | `requirements.txt` | — |
 | [ ] | T-21 安裝 Node.js／npm，建立 TypeScript ＋ Tailwind 專案與前端測試工具 | `frontend/package.json` 等 | DQ-09（前端測試工具） |
 | [ ] | T-22 建立專案骨架與 `config/settings.json`（PIN 與 `decisions.md` 中已決定的參數） | 目錄結構（design 第 8 節） | DQ-11（設定檔位置） |
 | [ ] | T-23 提示詞檔案測試 | `tests/test_prompts.py` | — |

@@ -5,3 +5,5 @@
 .npm-global/
 .ssh/
 .gitconfig
+.venv/
+__pycache__/

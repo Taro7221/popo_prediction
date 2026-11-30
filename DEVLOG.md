@@ -217,3 +217,26 @@
 
 ### 尚未處理
 - 《常春月刊》的篇名與日期；W0 換算用的「每日餐次」；各效應強度的實際數值（試跑後調整）。
+
+## 2026-11-30｜T-20：建立 Python 環境
+
+### 使用者請我做的事
+- 建立 Python 虛擬環境，安裝 PyTorch CPU 版，產生 `requirements.txt`，把 Python 與 PyTorch 版本記進 DEVLOG。
+
+### 我產出的東西
+- 虛擬環境 `.venv/`（不放進版本庫，已加入 `.gitignore`，同時加入 `__pycache__/`）。
+- `requirements.txt`：`pip freeze` 的固定版本，加上 PyTorch CPU 版的套件來源（`--extra-index-url https://download.pytorch.org/whl/cpu`）。
+
+| 項目 | 版本 |
+|---|---|
+| Python | 3.13.5（64 位元，Windows） |
+| PyTorch | 2.15.0+cpu（`torch.cuda.is_available()` ＝ False） |
+| pip | 26.3 |
+
+- 驗證：`import torch` 成功，簡單的張量運算結果正確；`pip install -r requirements.txt --dry-run` 可以解析全部套件。
+
+### 使用者做的修改與決定
+- 無。
+
+### 尚未處理
+- 匯入 PyTorch 時出現警告「Failed to initialize NumPy」：沒有安裝 NumPy。目前設計（D-032、D-059）沒有用到 NumPy，所以沒有安裝；之後如果需要，再另外決定。
