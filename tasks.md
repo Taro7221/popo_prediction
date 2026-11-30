@@ -41,7 +41,7 @@
 | [ ] | T-30 R11 資料存取 | `test_storage.py` | TC-R11-01～02、TC-R1-23～24 | — |
 | [ ] | T-31 R1 飲食紀錄驗證 | `test_diet_record.py` | TC-R1-01～24 | `U`（D-062）：TC-R1-15～18 |
 | [ ] | T-32 R2 飲水量補值 | `test_water_imputation.py` | TC-R2-01～07 | `W0`（D-062）：TC-R2-04、05 |
-| [ ] | T-33 R3 排便日誌驗證 | `test_bowel_log.py` | TC-R3-01～13 | — |
+| [x] | T-33 R3 排便日誌驗證 | `test_bowel_log.py` | TC-R3-01～16 | —（D-074） |
 | [ ] | T-34 R8 回報與標籤 | `test_report_label.py` | TC-R8-01～10 | — |
 | [ ] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～07、TC-000 步驟 10 | — |
 | [ ] | T-36 R7 通知排程 | `test_notification.py` | TC-R7-01～11 | — |

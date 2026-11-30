@@ -323,3 +323,32 @@
 
 ### 尚未處理
 - 無。之後新增的提示詞檔案（D-062，C-12）沒有規格書原文可以比對；要不要另外檢查，到時再決定。
+
+## 2026-11-30｜T-33：R3 排便日誌驗證
+
+### 使用者請我做的事
+1. 讀 design、test-cases 與相關決策，只寫 `tests/test_bowel_log.py`，測試名稱標上案例編號；跑一次後停下來，先不實作；規格或決策沒寫的值要問。
+2. 加上 TC-R3-16；實作到全部測試通過，不可以修改測試檔；跑全部測試，打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-074）
+- 選「未記錄」時，其他欄位**不檢查、照存**（包含 Bristol 9、未來時間）。
+- 一般排便日誌被擋下時，**標示是哪一欄沒填**（D-045 同樣適用）。
+- 新增 TC-R3-16：排便時間剛好等於送出時間 → 接受（D-048 只擋「晚於」）。
+
+### 我產出的東西
+- `test-cases.md`：TC-R3-08、09 補上缺欄標示；新增 TC-R3-14、15（未記錄照存）、TC-R3-16（等於送出時間）。`design.md` R3 說明同步更新。
+- `tests/test_bowel_log.py`：17 項（TC-R3-01～16，另加一項欄位順序檢查）。同時定義 R3 的介面：一筆日誌是 `{"unrecorded", "bowel_time", "bristol", "incontinent"}`，失禁的「是／否」對應 True／False。
+- `app/rules/bowel_log.py`：
+  - `validate_bowel_log(entry, submitted_at)`：回傳 `ok`、`missing_fields`、`invalid_fields`。
+  - Bristol 只接受 1～7 的整數（排除 3.5 與 True／False）；失禁只接受 True／False；排便時間晚於送出時間擋下。
+  - `is_used_for_training(entry)`：「未記錄」回傳 False（D-006）。
+  - 沒有任何修改或刪除的函式（D-029）。
+
+### 驗證
+- 實作前：17 項全部失敗（原因都是「尚未實作」）。
+- 實作後：`tests.test_bowel_log` 17 項通過；全部 Python 測試 41 項通過；前端 `npm run typecheck` 沒有錯誤、`npm test` 7 項通過。
+- 實作前後以 SHA-256 比對 `tests/test_bowel_log.py`，確認測試檔沒有被修改。
+
+### 尚未處理
+- TC-R3-13 的「伺服器拒絕修改或刪除」要到 T-30（R11）與 T-44（R20）才能測。
+- TC-R3-10 的「計入每日失禁」屬於 R9，由 TC-R9-06 測試（T-35）。
