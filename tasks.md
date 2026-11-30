@@ -94,6 +94,7 @@
 | [x] | T-72 通知文字人工審查 | 兩位組員同意；請不知情的人測試（D-061） | 審查對象（D-061 待確認） |
 | [x] | T-73 模型效能驗收（`devtools/acceptance.py`、`test_acceptance.py`） | NFR-04；未達標依 D-042 記錄 | —（**未達標**：測試集 Precision 19.8%、Recall 6.1%） |
 | [x] | T-74 計算中斷與伺服器非預期錯誤（`tests/test_interrupted.py`） | D-109；T-71 發現的問題 | — |
+| [x] | T-75 理論上限分析（`devtools/oracle_bound.py`、`tests/test_oracle_bound.py`） | D-113：真正機率在測試集上的 Precision、Recall 上限；只分析，不改模擬參數與模型 | — |
 | [ ] | T-75 依 D-115 補做 T-72 的不知情受測並留下紀錄（5 位、任何 1 位猜到即不通過） | D-061、D-115 | 找到 5 位符合條件的受測者 |
 | [ ] | T-76 文獻查證：Breslow、參考文獻 2～4、補充文獻、《常春月刊》（期末報告前） | D-116、D-117 | 組員以瀏覽器核對原文 |
 
