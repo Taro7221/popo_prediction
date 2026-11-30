@@ -718,3 +718,28 @@
 ### 尚未處理
 - 飲食紀錄、風險結果的資料表，以及既有資料庫加表時的升級方式（T-31、T-40）。
 - 各功能的 API 接上 R11（T-31 之後）。
+
+## 2026-11-30｜T-54：R15 門檻搜尋程式
+
+### 使用者請我做的事
+1. 先寫 `tests/test_threshold_search.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-088）
+- 候選門檻＝驗證集中每個不同的機率值。
+- 沒有同時達標、但有 Precision ≥ 70% 的門檻時，選其中 **Recall 最高者**。
+- 平手：Recall 平手看 Precision、Precision 平手看 Recall，仍平手選數值較高的門檻。
+
+### 我產出的東西
+- `decisions.md` D-088；`test-cases.md` 新增 TC-R15-05～07（三種平手）；`design.md` R15 同步更新。
+- `tasks.md`：原 T-54「門檻搜尋＋產出 T_high」拆成兩項——T-54（門檻搜尋程式，已完成）與新增的 **T-55**（用 T-52 的模型在驗證集執行、產出 `T_high` 寫入 `decisions.md` 與設定檔，等 T-52）；T-73 的前置改為 T-55。
+- `tests/test_threshold_search.py`：13 項（TC-R15-01～07，另加 6 項：門檻是出現過的機率值、等於門檻算高風險、T_low＝T_high × 0.5、評估與 R16 一致、順序不影響、長度不同或空的報錯）。每個案例各門檻的 Precision／Recall 都先另外逐一推算確認。
+- `devtools/threshold_search.py`：`search_threshold(probabilities, actual_positive)`。機率由高到低掃一次累計 TP、FP（驗證集約 4,700 餐也只要掃一次），以 `Fraction` 比較；選出後再呼叫 R16 產生評估結果。
+
+### 驗證
+- 實作前：13 項全部失敗（尚未實作）。
+- 實作後：`tests.test_threshold_search` 13 項通過；全部 Python 測試 254 項通過；`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_threshold_search.py` 在實作前後沒有被修改。
+
+### 尚未處理
+- T-55：實際的 `T_high` 要等 T-52 訓練出模型。
