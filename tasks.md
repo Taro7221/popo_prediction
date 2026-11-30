@@ -46,7 +46,7 @@
 | [x] | T-35 R9 每日失禁統計 | `test_incontinence_stats.py` | TC-R9-01～09、TC-000 步驟 10 | —（D-076；期間比較移到 T-43） |
 | [x] | T-36 R7 通知排程 | `test_notification.py` | TC-R7-01～10、16～21 | —（D-077；TC-R7-11 移到 T-61） |
 | [x] | T-37 R4 機率換算（Breslow） | `test_probability.py` | TC-R4-01～12 | —（D-078） |
-| [ ] | T-38 R5 模型輸出檢查 | `test_output_check.py` | TC-R5-01～12 | — |
+| [x] | T-38 R5 模型輸出檢查 | `test_output_check.py` | TC-R5-01～13 | —（D-079） |
 | [ ] | T-39 R6 風險等級與顯示 | `test_risk_level.py` | TC-R6-01～08 | DQ-10（decimal） |
 | [ ] | T-40 R10 風險計算流程 | `test_risk_pipeline.py` | TC-R10-01～08 | TQ-16（剛好 30 分鐘） |
 | [ ] | T-41 R17 模型監控 | `test_monitoring.py` | TC-R17-01～09 | — |
