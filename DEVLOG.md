@@ -240,3 +240,39 @@
 
 ### 尚未處理
 - 匯入 PyTorch 時出現警告「Failed to initialize NumPy」：沒有安裝 NumPy。目前設計（D-032、D-059）沒有用到 NumPy，所以沒有安裝；之後如果需要，再另外決定。
+
+## 2026-11-30｜T-21：建立前端專案（TypeScript ＋ Tailwind）
+
+### 使用者請我做的事
+- 安裝 Node.js／npm，建立 TypeScript ＋ Tailwind 專案與前端測試工具。
+
+### 使用者做的修改與決定
+- DQ-09：前端單元測試工具採用 **Vitest**；編譯工具採用 **Vite**。寫入 `decisions.md` D-072，並更新 `design.md`（第 2 節、第 9 節）。
+
+### 我產出的東西
+- Node.js v22.15.0、npm 10.9.2 原本已安裝，沒有重新安裝。
+- `frontend/package.json`：三個指令 `npm run typecheck`（`tsc --noEmit`）、`npm test`（`vitest run`）、`npm run build`（`vite build`）。開發用套件都鎖定確切版本：
+
+| 套件 | 版本 |
+|---|---|
+| typescript | 7.0.2 |
+| vite | 8.4.0 |
+| vitest | 5.1.2 |
+| jsdom | 29.1.1 |
+| tailwindcss、@tailwindcss/vite | 4.3.5 |
+| @types/node | 22（配合 Node.js 22） |
+
+- `frontend/vite.config.ts`：前端 `frontend/app/` 與後台 `frontend/admin/` 兩個入口（D-065），輸出到 `app/static/`；測試環境使用 jsdom。
+- `frontend/tsconfig.json`：strict 模式。
+- `frontend/app/`、`frontend/admin/`：空白頁面骨架（`index.html` 語言設為繁體中文，`style.css` 載入 Tailwind，`main.ts` 留空）。畫面內容留給 T-60～T-62。
+- `frontend/tests/setup.test.ts`（先寫測試，確認失敗後才寫設定檔）：輸出位置、兩個入口、頁面語言、Tailwind 載入、jsdom 可用，共 7 項。
+- `.gitignore`：加入 `frontend/node_modules/` 與 `app/static/`（編譯結果，由 npm 產生）。
+
+### 驗證
+- `npm run typecheck`：沒有型別錯誤（TC-F-01）。
+- `npm test`：7 項全部通過。
+- `npm run build`：產生 `app/static/app/index.html`、`app/static/admin/index.html` 與 `assets/`（TC-F-02 的前半；「Python 伺服器能直接提供」要等 T-44）。
+- `npm install`：0 個安全性弱點。
+
+### 尚未處理
+- 頁面 `<title>` 與所有畫面文字留空：屬於畫面內容，於 T-60～T-62 依 D-062 處理。

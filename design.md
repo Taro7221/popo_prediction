@@ -38,7 +38,8 @@
 | DeepSurv 計算位置 | 本機 Python 伺服器 | D-033 |
 | 前端與後台畫面 | TypeScript ＋ Tailwind CSS，以 Node.js／npm 編譯成靜態檔案 | D-064、D-066 |
 | 後端測試 | Python `unittest` | `CLAUDE.md` 規則 3 |
-| 前端測試 | TypeScript 型別檢查（`tsc --noEmit`）與前端單元測試（測試工具：**設計提案**，見 DQ-09） | NFR-07 |
+| 前端測試 | TypeScript 型別檢查（`tsc --noEmit`）與前端單元測試（Vitest） | NFR-07；D-072 |
+| 前端編譯 | Vite；前端與後台兩個入口，輸出到 `app/static/` | D-072 |
 | 設定值 | `config/settings.json`：集中存放 PIN 與 `decisions.md` 中的參數，程式不寫死數值 | D-065 限制；`CLAUDE.md` 規則 2 |
 
 架構：
@@ -228,11 +229,11 @@ R10 觸發計算 ──► M2 DeepSurv ──► 相對風險評分（單一數�
 | DQ-06 | 沿用通知餐次的標籤 | D-052 |
 | DQ-07 | 推論可重現性 | D-057 |
 | DQ-08 | 飲水量填 0 | D-035 |
+| DQ-09 | 前端單元測試工具 | D-072（Vitest） |
 
 ### 9.2 新增（設計提案，需使用者確認）
 | # | 問題 | 本設計的提案 |
 |---|---|---|
-| DQ-09 | 前端單元測試工具 | Vitest（與 TypeScript 相容、設定少） |
 | DQ-10 | 機率計算與四捨五入的數值型別 | 換算用浮點數，顯示前轉成 `decimal.Decimal` 再做一般四捨五入 |
 | DQ-11 | PIN 與參數的存放位置 | `config/settings.json`；此檔不放進公開的版本庫（正式版） |
 

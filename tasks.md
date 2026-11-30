@@ -28,7 +28,7 @@
 | | 任務 | 產出 | 阻塞 |
 |---|---|---|---|
 | [x] | T-20 建立 Python 環境，安裝 PyTorch CPU；版本記入 DEVLOG | `requirements.txt` | — |
-| [ ] | T-21 安裝 Node.js／npm，建立 TypeScript ＋ Tailwind 專案與前端測試工具 | `frontend/package.json` 等 | DQ-09（前端測試工具） |
+| [x] | T-21 安裝 Node.js／npm，建立 TypeScript ＋ Tailwind 專案與前端測試工具 | `frontend/package.json` 等 | —（DQ-09 已決定，D-072） |
 | [ ] | T-22 建立專案骨架與 `config/settings.json`（PIN 與 `decisions.md` 中已決定的參數） | 目錄結構（design 第 8 節） | DQ-11（設定檔位置） |
 | [ ] | T-23 提示詞檔案測試 | `tests/test_prompts.py` | — |
 
@@ -97,7 +97,7 @@
 | 食物舉例、說明文字、通知圖案與文字（C-01、C-05、C-07） | T-60、T-61 | 團隊 |
 | 學習曲線 K 值（C-13） | T-52 | 團隊 |
 | 審查用的「不知情的人」（D-061） | T-72 | 團隊 |
-| DQ-09、DQ-10、DQ-11 | T-21、T-22、T-39 | 使用者確認設計提案 |
+| DQ-10、DQ-11 | T-22、T-39 | 使用者確認設計提案 |
 | TQ-16 | T-40 的 1 個案例 | 使用者 |
 
 不受阻塞、可以先開始的任務：T-20、T-23、T-30、T-33～T-38、T-41～T-44、T-50、T-51、T-53、T-62。
