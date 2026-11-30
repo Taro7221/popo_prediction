@@ -662,3 +662,24 @@
 
 ### 尚未處理
 - 模擬資料與切分結果的存放位置尚未決定（T-52 開始前要問）。
+
+## 2026-11-30｜T-53：R16 評估
+
+### 使用者請我做的事
+1. 先只寫 `tests/test_evaluate.py`，跑一次後停下來；規格或決策沒寫的值要問。
+2. 實作到全部測試通過；打勾、寫 DEVLOG、commit、push。
+
+### 使用者做的修改與決定（寫入 `decisions.md` D-086）
+- 測試集沒有任何 30 分鐘內真的排便的餐次（Recall 分母為 0）時，Recall 記為空，**視為未達標**。
+- R16 只回傳數值，不產生百分比文字。
+
+### 我產出的東西
+- `decisions.md` D-086；`test-cases.md` 新增 TC-R16-07；`design.md` R16、`tasks.md` T-53 同步更新。
+- `tests/test_evaluate.py`：12 項（TC-R16-01～07，另加 5 項：56/80、64/80 剛好等於目標、完全沒有餐次、目標讀自設定檔、長度不同報錯、順序不影響）。
+- `devtools/evaluate.py`：`evaluate(predicted_high, actual_positive)` 回傳 TP、FP、FN、TN、Precision、Recall、各項是否達標與 `passed`。達標判斷以 `Fraction` 比較，剛好等於目標的比例不受浮點誤差影響；目標讀自設定檔。
+- 「機率 ≥ 門檻就算高風險」不在 R16，留給 R15（T-54）。
+
+### 驗證
+- 實作前：12 項全部失敗（尚未實作）。
+- 實作後：`tests.test_evaluate` 12 項通過；全部 Python 測試 222 項通過；`npm test` 7 項通過。
+- 以 SHA-256 確認 `tests/test_evaluate.py` 在實作前後沒有被修改。
