@@ -115,3 +115,46 @@ def admin_summary(
         "computation": computation_status(computation_records),
         "monitoring": monitoring_status(notifications),
     }
+
+
+def combine_trends(trends: Iterable[Optional[Mapping[str, Any]]]) -> Optional[dict]:
+    """D-125（示範模式的「整體」）：依「第幾天」對齊，每天取各位的平均；日期用第一位的日期。
+
+    任一位期間未滿 → 期間未滿；平均與減少比例由合併後的每日平均計算（規則同 D-094）。
+    """
+    trends = [t for t in trends if t is not None]
+    if not trends:
+        return None
+
+    def merge(key: str) -> list:
+        days = []
+        for i in range(max(len(t[key]) for t in trends)):
+            present = [t[key][i] for t in trends if i < len(t[key])]
+            days.append({"date": present[0]["date"], "count": Fraction(sum(d["count"] for d in present), len(present))})
+        return days
+
+    baseline, followup = merge("baseline"), merge("followup")
+    result = {
+        "baseline": [{"date": d["date"], "count": float(d["count"])} for d in baseline],
+        "followup": [{"date": d["date"], "count": float(d["count"])} for d in followup],
+        "baseline_mean": None,
+        "followup_mean": None,
+        "reduction": None,
+        "target_met": False,
+        "status": PERIOD_INCOMPLETE,
+    }
+    if any(t["status"] == PERIOD_INCOMPLETE for t in trends):
+        return result
+
+    settings = load_settings()
+    target = Fraction(str(settings.get("incontinence.target_reduction")))
+    baseline_mean = sum((d["count"] for d in baseline), Fraction(0)) / settings.get("incontinence.baseline_days")
+    followup_mean = sum((d["count"] for d in followup), Fraction(0)) / settings.get("incontinence.followup_days")
+    result["baseline_mean"] = float(baseline_mean)
+    result["followup_mean"] = float(followup_mean)
+    if baseline_mean == 0:
+        result["status"] = BASELINE_ZERO
+        return result
+    reduction = (baseline_mean - followup_mean) / baseline_mean
+    result.update(reduction=float(reduction), target_met=reduction >= target, status=COMPLETE)
+    return result

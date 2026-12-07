@@ -104,6 +104,7 @@
 | [x] | T-82 「從現在起 30 分鐘」：伺服器與規則（每次查詢重算、通知、計算紀錄） | D-121、D-123 | T-81 |
 | [x] | T-83 「從現在起 30 分鐘」：畫面與整合測試 | D-121、D-123 | T-82 |
 | [x] | T-85 舊的「每一餐」訓練工具加防護（`tests/test_legacy_guard.py`） | D-124 | — |
+| [x] | T-84 期末展示的示範模式（`devtools/demo_data.py`、`tests/test_demo.py`、`frontend/tests/admin_demo.test.ts`） | D-125 | T-82、T-83 |
 
 ---
 

@@ -32,6 +32,9 @@ export const TEXT = {
   monitoringLine: "最近 {window} 次通知 Precision {value}",
   monitoringFlag: "⚠ 低於 {threshold}，請檢視門檻（REQ-5-12）",
   insufficient: "資料不足",
+  demoBanner: "示範資料，非實際結果", // D-125
+  overall: "整體",
+  caseLabel: "個案 {n}",
 } as const;
 
 const SUMMARY_URL = "/api/admin/summary";
@@ -142,7 +145,7 @@ function monitoringContent(m: Dict): HTMLElement[] {
   return result;
 }
 
-function renderDashboard(root: HTMLElement, fetchFn: typeof fetch): void {
+function renderDashboard(root: HTMLElement, fetchFn: typeof fetch, selected: string | null = null): void {
   root.replaceChildren();
   const main = element("main", "mx-auto max-w-4xl p-6 grid gap-4 sm:grid-cols-2");
   const bodies: HTMLElement[] = [];
@@ -155,14 +158,45 @@ function renderDashboard(root: HTMLElement, fetchFn: typeof fetch): void {
     main.append(section);
   }
   root.append(main);
-  void loadSummary(main, bodies, fetchFn);
+  void loadSummary(root, main, bodies, fetchFn, selected);
 }
 
-async function loadSummary(main: HTMLElement, bodies: HTMLElement[], fetchFn: typeof fetch): Promise<void> {
+// D-125：示範模式的標示與「整體／個案」選單；後台只顯示個案編號，不顯示稱呼（REQ-6-06）
+function renderDemo(root: HTMLElement, main: HTMLElement, s: Dict, fetchFn: typeof fetch): void {
+  const banner = element("p", "bg-amber-100 text-amber-900 font-bold text-center p-3", TEXT.demoBanner);
+  banner.setAttribute("role", "note");
+  banner.setAttribute("data-admin", "demo-banner");
+  const nav = element("nav", "mx-auto max-w-4xl px-6 pt-4 flex flex-wrap gap-2");
+  nav.setAttribute("data-admin", "cases");
+  const options: Array<[string, string]> = [["all", TEXT.overall], ...(s.cases as string[]).map((c): [string, string] => [c, fill(TEXT.caseLabel, { n: c })])];
+  for (const [value, label] of options) {
+    const button = element("button", "rounded border border-gray-400 px-3 py-1", label);
+    button.type = "button";
+    button.setAttribute("data-case", value);
+    if (value === s.selected) {
+      button.setAttribute("aria-current", "page");
+      button.className += " bg-gray-800 text-white";
+    }
+    button.addEventListener("click", () => renderDashboard(root, fetchFn, value));
+    nav.append(button);
+  }
+  root.insertBefore(nav, main);
+  root.insertBefore(banner, nav);
+}
+
+async function loadSummary(
+  root: HTMLElement,
+  main: HTMLElement,
+  bodies: HTMLElement[],
+  fetchFn: typeof fetch,
+  selected: string | null,
+): Promise<void> {
   try {
-    const response = await fetchFn(SUMMARY_URL, { method: "GET", headers: authHeaders() });
+    const url = selected === null ? SUMMARY_URL : `${SUMMARY_URL}?case=${encodeURIComponent(selected)}`;
+    const response = await fetchFn(url, { method: "GET", headers: authHeaders() });
     if (!response.ok) return;
     const s = (await response.json()) as Dict;
+    if (s.demo === true) renderDemo(root, main, s, fetchFn);
     const contents = [
       performanceContent(s.model_performance),
       trendContent(s.incontinence_trend),

@@ -1,0 +1,7 @@
+{
+  "_note": "D-125：期末展示用的示範數字，非模型實際結果；只在示範模式（python -m app.server --demo）且畫面標示「示範資料，非實際結果」時顯示。真實驗收結果在 data/model/acceptance.json。",
+  "model_performance": {
+    "precision": 0.78,
+    "recall": 0.83
+  }
+}

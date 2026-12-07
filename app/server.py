@@ -19,6 +19,8 @@
   資料庫第一次用到時才開啟；沒有模型檔時照樣啟動，計算一律失敗。
 - D-105：GET /api/admin/summary（需登入）→ 後台四項內容（流程在 app/admin_service.py）。
 - D-102、D-103：長者、排便日誌、每日失禁、通知按鈕與回報、目前通知、畫面內容（流程在 app/app_service.py）。
+- D-125：示範模式（python -m app.server --demo <稱呼>）：前台用該長者的展示資料庫；
+  GET /api/admin/summary?case=all|1～5 看整體或個案；非示範模式帶 case 參數回 400。
 - D-120：只對設定檔 server.allowed_origins（GitHub Pages）回跨網站（CORS）標頭；OPTIONS 預檢回 204；
   瀏覽器要求存取本機網路時回 Access-Control-Allow-Private-Network: true。
 
@@ -88,8 +90,10 @@ class AppServer(ThreadingHTTPServer):
         storage: Optional[Storage] = None,
         model_dir: Optional[Path] = None,
         clock: Optional[Callable[[], datetime]] = None,
+        demo_storages: Optional[list] = None,
     ):
         super().__init__(address, RequestHandler)
+        self.demo_storages = demo_storages  # D-125：有值就是示範模式
         self.static_dir = Path(static_dir).resolve()
         self.sessions = AdminSessions()  # D-081：重開即清空
         self.lock = threading.Lock()  # 一次處理一個資料寫入的請求
@@ -303,7 +307,19 @@ class RequestHandler(BaseHTTPRequestHandler):
             return
         if method == "GET" and path == ADMIN_API + "/summary":
             server = self.server
-            self._service(lambda: (200, admin_service.summary(server.get_storage(), server.clock(), server.model_dir)))
+            case = self._query("case")
+            if server.demo_storages is None:
+                if case is not None:
+                    self._error(400, "bad_request")  # D-125：非示範模式沒有個案選單
+                    return
+                self._service(lambda: (200, admin_service.summary(server.get_storage(), server.clock(), server.model_dir)))
+                return
+            try:
+                data = admin_service.demo_summary(server.demo_storages, server.clock(), case or admin_service.ALL_CASES)
+            except ValueError:
+                self._error(400, "bad_request")
+                return
+            self._json(200, data)
             return
         self._error(404, "not_found")
 
@@ -360,15 +376,41 @@ def create_server(
     storage: Optional[Storage] = None,
     model_dir: Optional[Path] = None,
     clock: Optional[Callable[[], datetime]] = None,
+    demo_storages: Optional[list] = None,
 ) -> AppServer:
     return AppServer(
-        (host, port), STATIC_DIR if static_dir is None else static_dir, storage=storage, model_dir=model_dir, clock=clock
+        (host, port), STATIC_DIR if static_dir is None else static_dir, storage=storage, model_dir=model_dir, clock=clock,
+        demo_storages=demo_storages,
     )
 
 
-def main() -> None:
+def demo_setup(name: str, demo_dir) -> tuple:
+    """D-125：依稱呼找展示資料庫；回傳 (前台用的資料庫, 五位的資料庫)。"""
+    paths = sorted(Path(demo_dir).glob("case*.db"), key=lambda p: int(p.stem[len("case"):]))
+    storages = [Storage(p) for p in paths]
+    names = [s.get_elder()["nickname"] for s in storages]
+    if name not in names:
+        available = "、".join(names) if names else "（沒有展示資料，請先執行 python -m devtools.demo_data）"
+        raise ValueError(f"找不到「{name}」的展示資料；可用的稱呼：{available}")
+    return storages[names.index(name)], storages
+
+
+def main(argv=None) -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="API 伺服器")
+    parser.add_argument("--demo", metavar="稱呼", help="示範模式：使用展示資料庫（D-125）")
+    args = parser.parse_args(argv)
     host, port = server_address()
-    httpd = create_server(host, port)
+    if args.demo:
+        try:
+            storage, storages = demo_setup(args.demo, PROJECT_DIR / load_settings().get("demo.dir"))
+        except ValueError as error:
+            raise SystemExit(str(error))
+        httpd = create_server(host, port, storage=storage, demo_storages=storages)
+        print(f"示範模式（示範資料，非實際結果）：前台為「{args.demo}」；後台可看整體與個案 1～{len(storages)}")
+    else:
+        httpd = create_server(host, port)
     print(f"伺服器已啟動：http://{host}:{port}/（後台：/admin/）")
     if httpd.model is None:
         print("提醒：找不到模型檔（data/model/），風險計算會一律失敗；請先執行 python -m devtools.train")

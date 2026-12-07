@@ -1636,3 +1636,24 @@
 
 ### 驗證
 - 全部 Python 測試 553 項通過；`data/model/` 與版本庫相同。
+
+## 2026-12-07｜T-84 期末展示的示範模式（D-125）
+
+### 使用者請我做的事
+- 展示用的假資料：五位長者（劉大爺、王翠花、張阿姨、李叔叔、陳奶奶）；後台可以看整體與選擇個案；模型效能用「標示清楚的示範模式」（使用者同意 Claude 的提案）。Claude 說明不會把示範的達標數字放進非示範模式，也不改真實的驗收結果。
+
+### 我做的事（由背景代理完成，Claude 驗證與收尾）
+- 先寫文件：`decisions.md` D-125；`tasks.md` T-84；`config/settings.json` 的 `demo.*`；`config/demo.json`（示範用的模型效能）。
+- 先寫測試並確認失敗：`tests/test_demo.py`、`frontend/tests/admin_demo.test.ts`、`tests/test_settings.py`。
+- 實作：`devtools/demo_data.py`（五位長者的展示資料庫，固定種子，放在不進版本庫的 `data/demo/`）、`app/admin_data.py`（`combine_trends`）、`app/admin_service.py`（`demo_summary`）、`app/server.py`（`--demo <稱呼>`、後台 `?case=`）、`frontend/admin/admin.ts`（「示範資料，非實際結果」標示、「整體／個案 1～5」選單；後台不顯示稱呼）。
+- 背景代理實作後有 2 項測試失敗，原因是測試本身寫錯（要求 14 天的期間平均剛好等於 0.8 等目標，但每天次數是整數，做不到）；依規則停在 commit 前。**經使用者同意**，把兩項測試的預期值改為「目標 × 14 四捨五入 ÷ 14」，並修正 D-125 那一句。修正後重新記錄 SHA-256。
+
+### 驗證
+- 全部 Python 測試 576 項通過；`npm test` 122 項通過；型別檢查沒有錯誤；`npm run build` 成功。
+- `data/model/` 與版本庫相同；`data/demo/` 這次沒有產生，也不會進版本庫。
+- **尚未在瀏覽器確認**。
+
+### 展示方式
+1. `python -m devtools.demo_data`（展示前重新產生：日期以產生當下為準）。
+2. `python -m app.server --demo 劉大爺`（可換成其他四位）。
+3. 後台登入後用上方選單切換「整體」或「個案 1～5」；整個後台固定顯示「示範資料，非實際結果」。
