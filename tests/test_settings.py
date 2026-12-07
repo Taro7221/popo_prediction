@@ -21,6 +21,9 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 DECIDED = [
     ("admin.pin_file", "config/secrets.json", "D-120"),
     ("server.allowed_origins", ["https://taro7221.github.io"], "D-120"),
+    ("nowcast.landmark_step_minutes", 15, "D-121"),
+    ("nowcast.lookback_minutes", 180, "D-121"),
+    ("nowcast.max_meals", 3, "D-121"),
     ("time.timezone", "Asia/Taipei", "D-040"),
     ("risk.window_minutes", 30, "D-010"),
     ("risk.compute_timeout_seconds", 120, "D-009"),

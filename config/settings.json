@@ -56,6 +56,11 @@
     "followup_days": { "value": 14, "source": "D-058" },
     "target_reduction": { "value": 0.3, "source": "REQ-1-07" }
   },
+  "nowcast": {
+    "landmark_step_minutes": { "value": 15, "source": "D-121" },
+    "lookback_minutes": { "value": 180, "source": "D-121" },
+    "max_meals": { "value": 3, "source": "D-121" }
+  },
   "training": {
     "seed": { "value": 42, "source": "D-073" },
     "early_stopping_patience": { "value": 20, "source": "D-095" },

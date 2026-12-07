@@ -119,7 +119,7 @@ class TrainResult:
 def train_model(train_rows, val_rows, patience: int) -> TrainResult:
     settings = load_settings()
     torch.manual_seed(settings.get("training.seed"))
-    model = DeepSurv()
+    model = DeepSurv(n_features=len(train_rows[0]["features"]))  # D-121：特徵數依資料而定
     optimizer = torch.optim.SGD(
         model.parameters(), lr=settings.get("training.learning_rate"), momentum=settings.get("training.momentum")
     )

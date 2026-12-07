@@ -1543,3 +1543,24 @@
 ### 已知限制
 - Pages 上的網頁只在執行本機伺服器的電腦上能用；瀏覽器可能詢問是否允許存取本機網路；Safari 可能不允許。
 - 舊 PIN 0000 仍在 git 歷史中，已不再有效（沒有設定時不能登入）。
+
+## 2026-12-07｜T-81 「從現在起 30 分鐘」：訓練資料、挑選最近幾餐、模型訓練與驗收（D-121）
+
+### 使用者請我做的事
+- 風險改成「從現在起 30 分鐘」；期末展示產品概念。使用者採用 Claude 的提案（DeepSurv＋Breslow 不變，訓練單位改為每 15 分鐘一個時間點，看最近 180 分鐘內最近 3 餐）。
+- 使用者提到「必要時可以用虛擬數據達成目標」：Claude 說明可用模擬資料訓練與展示，但不會讓後台把模型效能顯示成「達標」；驗收結果照實記錄。
+
+### 我做的事
+- 先寫文件：`decisions.md` D-121、`tasks.md` T-81～T-83、`config/settings.json` 的 `nowcast.*`。
+- 先寫測試並確認失敗：`tests/test_recent_meals.py`（8 項）、`tests/test_nowcast.py`（特徵、時間點、標籤、補值、訓練與驗收檔案、可重現）、`tests/test_settings.py`（新參數）。
+- 實作：`app/rules/recent_meals.py`（R21）、`app/model/deepsurv.py` 的 `encode_now_features`（38 個特徵；`save_model` 改記實際的特徵數）、`devtools/nowcast.py`；`devtools/train.py` 的 `train_model` 依資料決定特徵數。
+- 實作前記錄測試檔 SHA-256，實作後確認沒有被修改。
+
+### 驗證
+- 全部 Python 測試 537 項通過。
+
+### 正式規模的訓練與驗收（輸出在暫存資料夾；`data/model/` 依 D-121 在 T-82 才換）
+- 351,229 個時間點（訓練 245,366／驗證 52,136／測試 53,727），陽性約 7.3%；訓練約 4.5 分鐘，1,000 個 epoch 跑滿（最佳在第 999 個，尚未收斂）。
+- 依 R15（D-088）：都沒達 Precision 目標 → 選驗證集 Precision 最高的門檻，結果只挑中 2 個時間點（1 對 1 錯）；T_high＝0.281。
+- 測試集：TP 0、FP 1、FN 3,942、TN 49,784；Precision 0%、Recall 0%；**未達標**。照這個門檻，展示時幾乎不會出現高風險。
+- 參考比較（驗證集挑門檻、測試集評估）：「Recall ≥ 20% 中 Precision 最高」→ 0.206，Precision 24.3%、Recall 17.9%；「F1 最高」→ 0.141，Precision 20.9%、Recall 58.2%。是否修改 R15 待使用者決定。
