@@ -1,5 +1,7 @@
 // T-61：F1 前端——風險顯示、通知與回報、0／5／10 分鐘再提醒
 // 依據：FR-04～FR-07；D-016、D-024、D-028、D-029、D-053、D-077、D-090、D-107、D-108；design 3.4、B5
+// D-121、D-123：風險「從現在起 30 分鐘」：起算說明「從 {time} 起的 {minutes} 分鐘」；
+//   state "no_recent_meal" → TEXT.risk.no_recent_meal；「目前狀況」顯示時，每次查通知（每 30 秒）都重新載入風險。
 // 對應案例：TC-F-04、TC-R7-11～14
 //
 // 介面（本測試同時定義，沿用 T-60 的 startApp）：
@@ -130,8 +132,16 @@ describe("目前狀況：風險（D-108）", () => {
     expect(q('[data-risk="level"]')!.textContent).toContain(TEXT.risk.level_label);
     expect(q('[data-risk="level"]')!.textContent).toContain("高");
     expect(q('[data-risk="start"]')!.textContent).toBe(
-      app.fill(TEXT.risk.start_time, { time: app.formatTime(T("12:00"), TEXT.diary.time_format) }),
+      app.fill(TEXT.risk.start_time, { time: app.formatTime(T("12:00"), TEXT.diary.time_format), minutes: SETTINGS.window_minutes }),
     );
+    expect(q('[data-risk="start"]')!.textContent).not.toMatch(/\{/);
+  });
+
+  it("D-123：最近 180 分鐘內沒有進食 →「最近沒有進食紀錄」", async () => {
+    await openRisk({ "GET /api/risk/current": () => json(200, { state: "no_recent_meal", risk: null }) });
+    expect(typeof TEXT.risk.no_recent_meal).toBe("string");
+    expect(q('[data-risk="message"]')!.textContent).toBe(TEXT.risk.no_recent_meal);
+    expect(q('[data-action="retry"]')).toBeNull();
   });
 
   it("計算失敗、還能重試：「目前無法計算」與重新計算（D-028）", async () => {
@@ -349,6 +359,31 @@ describe("通知（TC-R7-11～14、TC-F-04；D-077、D-107、D-108）", () => {
     await vi.advanceTimersByTimeAsync(SETTINGS.notification_poll_ms);
     await vi.waitFor(() => expect(checks()).toBeGreaterThan(done));
     expect(dialog()).not.toBeNull();
+  });
+
+  it("D-123：「目前狀況」顯示時，每次輪詢都重新載入風險", async () => {
+    useClock("12:00:00");
+    let percent = "10%";
+    const s = await start({
+      "GET /api/risk/current": () => json(200, { state: "ok", record_id: 1, risk: { ...RISK_OK, percent_text: percent } }),
+    });
+    click('[data-nav="risk"]');
+    await vi.waitFor(() => expect(q('[data-risk="probability"]')?.textContent).toBe(app.fill(TEXT.risk.probability, { percent: "10%" })));
+    const riskCalls = () => s.calls.filter((c) => c.path === "/api/risk/current").length;
+    const before = riskCalls();
+    percent = "30%";
+    await vi.advanceTimersByTimeAsync(SETTINGS.notification_poll_ms);
+    await vi.waitFor(() => expect(riskCalls()).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(q('[data-risk="probability"]')?.textContent).toBe(app.fill(TEXT.risk.probability, { percent: "30%" })));
+  });
+
+  it("D-123：不在「目前狀況」時，輪詢不會查風險", async () => {
+    useClock("12:00:00");
+    const s = await start({});
+    const riskCalls = () => s.calls.filter((c) => c.path === "/api/risk/current").length;
+    const before = riskCalls();
+    await vi.advanceTimersByTimeAsync(SETTINGS.notification_poll_ms * 2);
+    expect(riskCalls()).toBe(before);
   });
 
   it("TC-R7-11：不使用推播或系統通知（規格書限制 L7）", () => {

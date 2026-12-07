@@ -102,7 +102,7 @@
 | [x] | T-80 前台、後台部署到 GitHub Pages（`.github/workflows/pages.yml`） | D-120；`npm test`、`tests/test_deploy.py` | T-79 |
 | [x] | T-81 「從現在起 30 分鐘」：訓練資料、挑選最近幾餐、模型訓練與驗收 | D-121；`tests/test_recent_meals.py`、`tests/test_nowcast.py` | — |
 | [x] | T-82 「從現在起 30 分鐘」：伺服器與規則（每次查詢重算、通知、計算紀錄） | D-121、D-123 | T-81 |
-| [ ] | T-83 「從現在起 30 分鐘」：畫面與整合測試 | D-121 | T-82 |
+| [x] | T-83 「從現在起 30 分鐘」：畫面與整合測試 | D-121、D-123 | T-82 |
 
 ---
 

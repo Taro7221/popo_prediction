@@ -1,5 +1,6 @@
 // F1 前端：建立長者、飲食紀錄、排便日誌、查看日誌（分頁）、每日失禁（T-60）；
-//          目前狀況（風險、回報）、通知與 0／5／10 分鐘再提醒（T-61、D-107、D-108）
+//          目前狀況（風險、回報）、通知與 0／5／10 分鐘再提醒（T-61、D-107、D-108）；
+//          D-121、D-123：風險「從現在起 30 分鐘」，目前狀況顯示時每次查通知都重新載入風險
 // - 畫面文字一律來自 /api/ui 的 text、food_examples；數值來自 settings（D-102、D-104）。
 // - 程式中不寫死文字或數字；不實作規則，檢查一律交給伺服器（design B5）。
 // - 送出時間由伺服器決定；時間以 ISO 8601 送出，伺服器換算成台北時間（D-104）。
@@ -129,10 +130,13 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
 
   // 目前顯示中的「目前狀況」分頁要在通知更新時重畫回報區
   let renderReport: (() => void) | null = null;
+  // D-123：目前狀況顯示時，每次查通知（開頁、送出後、輪詢）都重新載入風險
+  let refreshRisk: (() => void) | null = null;
 
   function show(view: View, saved: string[] = []): void {
     nav.hidden = view === "setup";
     renderReport = null;
+    refreshRisk = null;
     for (const item of nav.querySelectorAll<HTMLElement>("[data-nav]")) {
       if (item.dataset.nav === view) item.setAttribute("aria-current", "page"); // D-119
       else item.removeAttribute("aria-current");
@@ -426,14 +430,19 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
 
     function renderRisk(state: string, risk: Dict | null): void {
       const message = (text: string) => el("p", { "data-risk": "message" }, text);
-      if (state === "no_diet_record" || risk === null) {
+      if (state === "no_recent_meal") {
+        riskBox.replaceChildren(message(r.no_recent_meal)); // D-121
+      } else if (state === "no_diet_record" || risk === null) {
         riskBox.replaceChildren(message(r.no_diet_record));
       } else if (risk.status === "ok") {
         riskBox.replaceChildren(
           el("h2", { "data-risk": "title" }, fill(r.title, { minutes: ui.settings.window_minutes })),
           el("p", { "data-risk": "probability" }, fill(r.probability, { percent: risk.percent_text })),
           el("p", { "data-risk": "level" }, r.level_label, " ", risk.level),
-          el("p", { "data-risk": "start" }, fill(r.start_time, { time: formatTime(risk.window_start, t.diary.time_format) })),
+          el("p", { "data-risk": "start" }, fill(r.start_time, {
+            time: formatTime(risk.window_start, t.diary.time_format),
+            minutes: ui.settings.window_minutes,
+          })),
         );
       } else if (risk.status === "failed") {
         riskBox.replaceChildren(message(r.unavailable)); // D-028
@@ -468,7 +477,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       } catch {
         riskBox.replaceChildren(el("p", { role: "alert" }, t.errors.unavailable));
       }
-      void checkNotification();
+      void checkNotification(false);
     }
 
     // 回報最新一則通知；已回報就只顯示結果，不能修改（D-029）
@@ -517,6 +526,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
     }
 
     renderReport = report;
+    refreshRisk = () => void load();
     report();
     void load();
     return section;
@@ -576,10 +586,11 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
     }
   }
 
-  async function checkNotification(): Promise<void> {
+  async function checkNotification(reloadRisk = true): Promise<void> {
     try {
       const data = (await (await api("/api/notifications/current")).json()) as Dict;
       applyNote((data.notification ?? null) as Note | null);
+      if (reloadRisk) refreshRisk?.(); // D-123：重新計算後不再重載（已顯示重算結果）
     } catch {
       // 查不到就等下一次輪詢
     }
