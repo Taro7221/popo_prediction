@@ -1,0 +1,52 @@
+# D-120：前台、後台編譯後部署到 GitHub Pages；Python 伺服器在使用者自己的電腦上執行（127.0.0.1:8000）。
+# 使用前：repo 的 Settings → Pages → Source 選「GitHub Actions」。
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+      - name: Build
+        working-directory: frontend
+        env:
+          VITE_BASE: /popo_prediction/
+          VITE_API_BASE: http://127.0.0.1:8000
+        run: npm run build
+      - name: Use the front page as the site index
+        run: cp app/static/app/index.html app/static/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/static
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

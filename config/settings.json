@@ -1,6 +1,6 @@
 {
   "admin": {
-    "pin": { "value": "0000", "source": "D-065" }
+    "pin_file": { "value": "config/secrets.json", "source": "D-120" }
   },
   "storage": {
     "db_path": { "value": "data/popo.db", "source": "D-087" },
@@ -9,7 +9,8 @@
   },
   "server": {
     "host": { "value": "127.0.0.1", "source": "D-082" },
-    "port": { "value": 8000, "source": "D-082" }
+    "port": { "value": 8000, "source": "D-082" },
+    "allowed_origins": { "value": ["https://taro7221.github.io"], "source": "D-120" }
   },
   "time": {
     "timezone": { "value": "Asia/Taipei", "source": "D-040" }

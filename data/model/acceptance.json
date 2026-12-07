@@ -1,0 +1,14 @@
+{
+ "t_high": 0.15376342145405156,
+ "h0": 0.06474397828156285,
+ "meals": 4891,
+ "tp": 19,
+ "fp": 77,
+ "fn": 290,
+ "tn": 4505,
+ "precision": 0.19791666666666666,
+ "recall": 0.061488673139158574,
+ "precision_met": false,
+ "recall_met": false,
+ "passed": false
+}

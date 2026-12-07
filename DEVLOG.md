@@ -1514,3 +1514,32 @@
 ### 驗證
 - `npm test` 99 項通過；型別檢查沒有錯誤；`npm run build` 成功（CSS 9.71 kB）；全部 Python 測試通過。
 - jsdom 不會套用 CSS，實際畫面**尚未在瀏覽器確認**。
+
+## 2026-12-07｜T-79、T-80 前台、後台放上 GitHub Pages；PIN 不進版本庫（D-120）
+
+### 使用者請我做的事
+- 前後台都放上 GitHub Pages，PIN 不要公開在 GitHub 上。
+
+### 決定（`decisions.md` D-120，使用者選擇）
+- 網頁放 GitHub Pages；Python 後端先在使用者自己的電腦執行（127.0.0.1:8000，D-082 不變）。
+- repo 維持公開（修正 D-117）；後台憑證改用 `Authorization: Bearer`（修正 D-081、D-082）；模型檔進版本庫（修正 D-087、D-092）。
+- PIN 不進版本庫（修正 D-073）：讀環境變數 `POPO_ADMIN_PIN`，或不進版本庫的 `config/secrets.json`；都沒有時登入回 503 `pin_not_configured`。新 PIN 由使用者自己決定。
+- 只對 `https://taro7221.github.io` 回跨網站（CORS）標頭，並處理瀏覽器存取本機網路的預檢。
+
+### 我做的事
+- 先改測試並確認失敗：`tests/test_admin_auth.py`、`tests/test_server.py`、`tests/test_admin_api.py`、`tests/test_integration.py`、`tests/test_settings.py`（PIN 改由環境變數提供、憑證改用標頭、CORS、503）；新增 `tests/test_deploy.py`（版本庫規則、部署設定、Vite 前綴、允許的來源）；`frontend/tests/admin.test.ts`（憑證存 sessionStorage、標頭、失效時刪除、503 訊息）；新增 `frontend/tests/api_base.test.ts`。
+- 實作：`app/admin_auth.py`（`configured_pin`）、`app/server.py`（CORS、OPTIONS、Bearer、503、啟動提醒）、`config/settings.json`（移除 `admin.pin`，新增 `admin.pin_file`、`server.allowed_origins`）、`.gitignore`（`data/*`、`!data/model/`、`config/secrets.json`）、`frontend/app/api_base.ts`、兩個 `main.ts`、`frontend/admin/admin.ts`、`frontend/vite.config.ts`、`.github/workflows/pages.yml`；`data/model/` 加入版本庫。
+- 實作前記錄測試檔 SHA-256。實作時發現 `tests/test_storage.py` TC-R11-01 寫死 `.gitignore` 要有 `data/`（寫測試時漏改），**經使用者同意**改為用 `git check-ignore` 確認 `data/popo.db` 不進版本庫；其他測試檔沒有被修改。
+
+### 驗證
+- 全部 Python 測試 515 項通過；`npm test` 114 項通過；型別檢查沒有錯誤。
+- 模擬 Pages 編譯：檔案路徑為 `/popo_prediction/assets/…`、API 位址 `http://127.0.0.1:8000`；本機編譯仍為 `/assets/…`、不帶 API 位址（Windows 的 Git Bash 會改寫 `/popo_prediction/`，驗證時以 `MSYS_NO_PATHCONV=1` 關閉；GitHub 的 Ubuntu 不受影響）。
+- **尚未驗證**：實際部署到 GitHub Pages、在瀏覽器從 Pages 呼叫本機伺服器。
+
+### 使用者要做的事
+- 自己決定新 PIN，建立 `config/secrets.json`（內容 `{"admin_pin": "新 PIN"}`），或設環境變數 `POPO_ADMIN_PIN`。
+- GitHub repo 的 Settings → Pages → Source 選「GitHub Actions」，再 push。
+
+### 已知限制
+- Pages 上的網頁只在執行本機伺服器的電腦上能用；瀏覽器可能詢問是否允許存取本機網路；Safari 可能不允許。
+- 舊 PIN 0000 仍在 git 歷史中，已不再有效（沒有設定時不能登入）。

@@ -12,12 +12,14 @@ TC-000 的「12:01 顯示結果與第一次通知」：測試時鐘在伺服器�
 
 import http.client
 import json
+import os
 import re
 import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 import torch
@@ -52,6 +54,9 @@ class IntegrationTestCase(unittest.TestCase):
     with_model = True
 
     def setUp(self):
+        env = mock.patch.dict(os.environ, {"POPO_ADMIN_PIN": "0000"})  # 測試用的 PIN（D-120）
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         root = Path(self.tmp.name)
         model_dir = root / "model"
@@ -149,8 +154,8 @@ class TestTC000(IntegrationTestCase):
         self.assertEqual((result.tp, result.fp, result.fn, result.tn), (1, 0, 0, 0))
 
         # 後台看得到同樣的結果（去識別化）
-        _, set_cookie = self._login()
-        status, summary = self._admin_summary(set_cookie)
+        _, token = self._login()
+        status, summary = self._admin_summary(token)
         self.assertEqual(status, 200)
         self.assertEqual(summary["computation"]["attempts"], 3)  # 前置的 2 餐＋這一餐
         self.assertNotIn("阿公", json.dumps(summary, ensure_ascii=False))
@@ -159,15 +164,13 @@ class TestTC000(IntegrationTestCase):
         conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
         conn.request("POST", "/api/admin/login", body=json.dumps({"pin": "0000"}), headers={"Content-Type": "application/json"})
         resp = conn.getresponse()
-        resp.read()
-        cookie = resp.getheader("Set-Cookie")
+        token = json.loads(resp.read().decode("utf-8"))["token"]
         conn.close()
-        return resp.status, cookie
+        return resp.status, token
 
-    def _admin_summary(self, set_cookie):
-        token = re.search(r"admin_token=([^;]+)", set_cookie).group(1)
+    def _admin_summary(self, token):
         conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
-        conn.request("GET", "/api/admin/summary", headers={"Cookie": f"admin_token={token}"})
+        conn.request("GET", "/api/admin/summary", headers={"Authorization": f"Bearer {token}"})
         resp = conn.getresponse()
         data = json.loads(resp.read().decode("utf-8"))
         conn.close()

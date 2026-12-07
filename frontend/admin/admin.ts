@@ -1,6 +1,7 @@
 // F2 後台畫面：PIN 登入與四區塊骨架（D-065、D-067、D-081、D-082、D-089）
 // - 前端不檢查、不保存 PIN；輸入什麼就送什麼，由伺服器（R18）判斷（design B5）。
-// - 憑證只在 HttpOnly Cookie，前端程式碰不到（D-082）。
+// - D-120（修正 D-082）：登入成功回 {"token": 憑證}，存在 sessionStorage（關掉分頁就失效），不存 PIN；
+//   後台請求一律帶 Authorization: Bearer 憑證，不使用 Cookie。開頁時 session 回 401 就刪掉存著的憑證。
 // - T-63（D-105）：登入後呼叫 /api/admin/summary 顯示四項內容；百分比與小數由伺服器提供，前端不計算。
 //   先畫出四個區塊（「尚無資料」），取得資料後再填入；取不到時維持「尚無資料」。
 
@@ -9,6 +10,7 @@ export const TEXT = {
   pinLabel: "PIN 碼",
   loginButton: "登入",
   wrongPin: "PIN 碼錯誤",
+  pinNotConfigured: "後台 PIN 尚未設定，請在伺服器設定 PIN",
   unavailable: "無法連線，請稍後再試",
   noData: "尚無資料",
   sections: ["模型效能", "每日失禁趨勢", "計算狀況", "模型監控"],
@@ -42,6 +44,20 @@ function fill(template: string, values: Record<string, string | number>): string
 
 const SESSION_URL = "/api/admin/session";
 const LOGIN_URL = "/api/admin/login";
+const TOKEN_KEY = "admin_token";
+
+function storedToken(): string | null {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function authHeaders(): Record<string, string> {
+  const token = storedToken();
+  return token === null ? {} : { Authorization: `Bearer ${token}` };
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -144,7 +160,7 @@ function renderDashboard(root: HTMLElement, fetchFn: typeof fetch): void {
 
 async function loadSummary(main: HTMLElement, bodies: HTMLElement[], fetchFn: typeof fetch): Promise<void> {
   try {
-    const response = await fetchFn(SUMMARY_URL, { method: "GET", credentials: "same-origin" });
+    const response = await fetchFn(SUMMARY_URL, { method: "GET", headers: authHeaders() });
     if (!response.ok) return;
     const s = (await response.json()) as Dict;
     const contents = [
@@ -187,14 +203,17 @@ function renderLogin(root: HTMLElement, fetchFn: typeof fetch): void {
     try {
       const response = await fetchFn(LOGIN_URL, {
         method: "POST",
-        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
       });
-      if (response.status === 200) {
+      const data = (await response.json().catch(() => ({}))) as Dict;
+      if (response.ok && typeof data.token === "string" && data.token !== "") {
+        sessionStorage.setItem(TOKEN_KEY, data.token);
         renderDashboard(root, fetchFn);
-      } else if (response.status === 401) {
+      } else if (data.error === "wrong_pin") {
         showMessage(form, TEXT.wrongPin);
+      } else if (data.error === "pin_not_configured") {
+        showMessage(form, TEXT.pinNotConfigured);
       } else {
         showMessage(form, TEXT.unavailable);
       }
@@ -206,10 +225,11 @@ function renderLogin(root: HTMLElement, fetchFn: typeof fetch): void {
 
 export async function startAdmin(root: HTMLElement, fetchFn: typeof fetch): Promise<void> {
   try {
-    const response = await fetchFn(SESSION_URL, { method: "GET", credentials: "same-origin" });
+    const response = await fetchFn(SESSION_URL, { method: "GET", headers: authHeaders() });
     if (response.status === 200) {
       renderDashboard(root, fetchFn);
     } else if (response.status === 401) {
+      sessionStorage.removeItem(TOKEN_KEY); // 憑證失效（例如伺服器重開）
       renderLogin(root, fetchFn);
     } else {
       root.replaceChildren();

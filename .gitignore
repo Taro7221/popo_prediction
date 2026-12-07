@@ -9,4 +9,6 @@
 __pycache__/
 frontend/node_modules/
 app/static/
-data/
+data/*
+!data/model/
+config/secrets.json

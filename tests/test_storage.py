@@ -29,6 +29,7 @@ import http.client
 import importlib
 import json
 import sqlite3
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -88,8 +89,9 @@ class TestLocation(unittest.TestCase):
     def test_TC_R11_01_database_is_local_and_not_in_git(self):
         self.assertEqual(load_settings().get("storage.db_path"), "data/popo.db")
         self.assertEqual(storage.default_db_path(), ROOT / "data" / "popo.db")
-        ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-        self.assertIn("data/", ignored)
+        # D-120：.gitignore 改為 data/* 加 !data/model/；資料庫仍不進版本庫
+        result = subprocess.run(["git", "check-ignore", "-q", "data/popo.db"], cwd=ROOT)
+        self.assertEqual(result.returncode, 0)
 
     def test_creates_folder_and_tables(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:

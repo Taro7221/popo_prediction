@@ -19,7 +19,8 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 # 已決定的值：(鍵, 預期值, 出處)
 DECIDED = [
-    ("admin.pin", "0000", "D-065"),
+    ("admin.pin_file", "config/secrets.json", "D-120"),
+    ("server.allowed_origins", ["https://taro7221.github.io"], "D-120"),
     ("time.timezone", "Asia/Taipei", "D-040"),
     ("risk.window_minutes", 30, "D-010"),
     ("risk.compute_timeout_seconds", 120, "D-009"),
@@ -99,9 +100,10 @@ class TestSettingsFile(unittest.TestCase):
         expected_keys = {k for k, _, _ in DECIDED} | {k for k, _ in UNDECIDED}
         self.assertEqual(set(settings.keys()), expected_keys)
 
-    def test_pin_is_a_string(self):
-        """PIN 要保留開頭的 0，不能存成數字。"""
-        self.assertIsInstance(load_settings().get("admin.pin"), str)
+    def test_pin_is_not_in_settings(self):
+        """D-120：PIN 不進版本庫，設定檔只記 secrets 檔的位置。"""
+        with self.assertRaises(KeyError):
+            load_settings().get("admin.pin")
 
     def test_split_ratios_sum_to_one(self):
         self.assertAlmostEqual(sum(load_settings().get("split.ratios")), 1.0)

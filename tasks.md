@@ -98,6 +98,8 @@
 | [ ] | T-76 文獻查證：Breslow、參考文獻 2～4、補充文獻、《常春月刊》（期末報告前） | D-116、D-117 | 組員以瀏覽器核對原文 |
 | [x] | T-77 理論上限分析（`devtools/oracle_bound.py`、`tests/test_oracle_bound.py`） | D-118：真正機率在測試集上的 Precision、Recall 上限；只分析，不改模擬參數與模型 | — |
 | [x] | T-78 F1 前端畫面樣式（`frontend/tests/app_style.test.ts`） | D-119：按鈕外觀、目前分頁標示、卡片、顏色對比；只改 F1 | — |
+| [x] | T-79 後端：CORS、Authorization 憑證、PIN 不進版本庫、模型檔進版本庫 | D-120；`tests/test_admin_auth.py`、`tests/test_server.py`、`tests/test_deploy.py` 等 | — |
+| [x] | T-80 前台、後台部署到 GitHub Pages（`.github/workflows/pages.yml`） | D-120；`npm test`、`tests/test_deploy.py` | T-79 |
 
 ---
 

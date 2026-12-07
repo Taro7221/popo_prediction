@@ -8,7 +8,10 @@
 //       其他錯誤或連不到 →「無法連線，請稍後再試」。
 //       登入畫面：<form>，裡面有 input[name="pin"] 與送出按鈕；送出時 POST /api/admin/login {"pin": 輸入值}。
 //       錯誤訊息放在 role="alert" 的元素。四個區塊是 <section>，標題為 <h2>。
-// - frontend/admin/main.ts 只負責呼叫 startAdmin(document.getElementById("root"), fetch)。
+//     D-120：登入成功回 {"token": 憑證}，存在 sessionStorage 的 "admin_token"（不存 PIN）；
+//       之後的後台請求都帶 Authorization: Bearer 憑證；開頁時 session 回 401 就刪掉存著的憑證。
+//       登入回 503 pin_not_configured →「後台 PIN 尚未設定」（TEXT.pinNotConfigured）。
+// - frontend/admin/main.ts 只負責呼叫 startAdmin(document.getElementById("root"), withApiBase(VITE_API_BASE, fetch))。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -69,6 +72,10 @@ function alertText(root: HTMLElement): string {
   return root.querySelector('[role="alert"]')?.textContent?.trim() ?? "";
 }
 
+function authorization(init?: RequestInit): string | null {
+  return new Headers(init?.headers).get("Authorization");
+}
+
 let root: HTMLElement;
 
 beforeEach(() => {
@@ -121,9 +128,9 @@ describe("開頁（D-089）", () => {
 });
 
 describe("登入（D-081、D-082、D-089）", () => {
-  it("TC-F2-03 PIN 正確 → 送出輸入值，顯示四個區塊", async () => {
+  it("TC-F2-03 PIN 正確 → 送出輸入值，存憑證，顯示四個區塊；之後的請求帶 Authorization（D-120）", async () => {
     const a = requireAdmin();
-    const fetchFn = fakeFetch(json(401, { error: "unauthorized" }), json(200, { ok: true }));
+    const fetchFn = fakeFetch(json(401, { error: "unauthorized" }), json(200, { token: "tok-1" }), json(500, { error: "x" }));
     await a.startAdmin(root, fetchFn);
     await submitPin(root, "0000");
     await vi.waitFor(() => expect(sectionTitles(root)).toEqual(SECTIONS));
@@ -132,6 +139,27 @@ describe("登入（D-081、D-082、D-089）", () => {
     expect(init?.method?.toUpperCase()).toBe("POST");
     expect(JSON.parse(String(init?.body))).toEqual({ pin: "0000" });
     expect(form(root)).toBeNull();
+    expect(sessionStorage.getItem("admin_token")).toBe("tok-1");
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(3));
+    expect(String(fetchFn.mock.calls[2][0])).toBe("/api/admin/summary");
+    expect(authorization(fetchFn.mock.calls[2][1])).toBe("Bearer tok-1");
+  });
+
+  it("登入回 503 pin_not_configured →「後台 PIN 尚未設定」（D-120）", async () => {
+    const a = requireAdmin();
+    expect(typeof a.TEXT.pinNotConfigured).toBe("string");
+    await a.startAdmin(root, fakeFetch(json(401, { error: "unauthorized" }), json(503, { error: "pin_not_configured" })));
+    await submitPin(root, "0000");
+    await vi.waitFor(() => expect(alertText(root)).toBe(a.TEXT.pinNotConfigured));
+    expect(form(root)).not.toBeNull();
+  });
+
+  it("登入成功但沒有憑證 → 無法連線", async () => {
+    const a = requireAdmin();
+    await a.startAdmin(root, fakeFetch(json(401, { error: "unauthorized" }), json(200, { ok: true })));
+    await submitPin(root, "0000");
+    await vi.waitFor(() => expect(alertText(root)).toBe("無法連線，請稍後再試"));
+    expect(sessionStorage.getItem("admin_token")).toBeNull();
   });
 
   it("TC-F2-04 PIN 錯誤（401）→「PIN 碼錯誤」，仍在登入畫面", async () => {
@@ -155,9 +183,9 @@ describe("登入（D-081、D-082、D-089）", () => {
     }
   });
 
-  it("TC-F2-06 前端不檢查也不保存 PIN（空白照送；儲存空間沒有 PIN）", async () => {
+  it("TC-F2-06 前端不檢查也不保存 PIN（空白照送；儲存空間只有憑證、沒有 PIN）", async () => {
     const a = requireAdmin();
-    const fetchFn = fakeFetch(json(401, { error: "unauthorized" }), json(401, { error: "wrong_pin" }), json(200, { ok: true }));
+    const fetchFn = fakeFetch(json(401, { error: "unauthorized" }), json(401, { error: "wrong_pin" }), json(200, { token: "tok-2" }));
     await a.startAdmin(root, fetchFn);
     await submitPin(root, "");
     await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
@@ -167,13 +195,47 @@ describe("登入（D-081、D-082、D-089）", () => {
     await vi.waitFor(() => expect(sectionTitles(root)).toEqual(SECTIONS));
     const stored = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
     expect(stored).not.toContain("0000");
-    expect(localStorage.length + sessionStorage.length).toBe(0);
+    expect(localStorage.length).toBe(0);
+    expect(Object.keys({ ...sessionStorage })).toEqual(["admin_token"]);
   });
 
   it("PIN 輸入框不顯示明碼", async () => {
     const a = requireAdmin();
     await a.startAdmin(root, fakeFetch(json(401, { error: "unauthorized" })));
     expect(root.querySelector<HTMLInputElement>('input[name="pin"]')?.type).toBe("password");
+  });
+});
+
+describe("憑證（D-120）", () => {
+  it("開頁時有存著的憑證 → session 請求帶 Authorization", async () => {
+    const a = requireAdmin();
+    sessionStorage.setItem("admin_token", "tok-3");
+    const fetchFn = fakeFetch(json(200, { logged_in: true }));
+    await a.startAdmin(root, fetchFn);
+    expect(authorization(fetchFn.mock.calls[0][1])).toBe("Bearer tok-3");
+    expect(sectionTitles(root)).toEqual(SECTIONS);
+  });
+
+  it("沒有憑證 → session 請求不帶 Authorization", async () => {
+    const a = requireAdmin();
+    const fetchFn = fakeFetch(json(401, { error: "unauthorized" }));
+    await a.startAdmin(root, fetchFn);
+    expect(authorization(fetchFn.mock.calls[0][1])).toBeNull();
+  });
+
+  it("存著的憑證失效（401）→ 刪掉並顯示登入畫面", async () => {
+    const a = requireAdmin();
+    sessionStorage.setItem("admin_token", "old");
+    await a.startAdmin(root, fakeFetch(json(401, { error: "unauthorized" })));
+    expect(sessionStorage.getItem("admin_token")).toBeNull();
+    expect(form(root)).not.toBeNull();
+  });
+
+  it("不再使用 Cookie（不帶 credentials）", async () => {
+    const a = requireAdmin();
+    const fetchFn = fakeFetch(json(401, { error: "unauthorized" }));
+    await a.startAdmin(root, fetchFn);
+    expect(fetchFn.mock.calls[0][1]?.credentials).toBeUndefined();
   });
 });
 
@@ -213,6 +275,7 @@ describe("後台內容（D-067）", () => {
   it("main.ts 只呼叫 startAdmin", () => {
     const main = readFileSync(resolve(frontendDir, "admin", "main.ts"), "utf-8");
     expect(main).toContain("startAdmin");
+    expect(main).toContain("withApiBase"); // D-120
   });
 });
 

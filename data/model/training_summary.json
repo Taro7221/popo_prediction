@@ -1,0 +1,9 @@
+{
+ "patience": 20,
+ "epochs_run": 771,
+ "best_epoch": 750,
+ "best_val_loss": 8.180534362792969,
+ "h0": 0.06474397828156285,
+ "rows": 31974,
+ "excluded_meals": []
+}

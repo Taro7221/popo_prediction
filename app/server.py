@@ -9,8 +9,9 @@
   - 前端 /、後台 /admin/（/admin 也是）；其他靜態檔案依 static_dir 內的相對路徑；
     不得讀取 static_dir 以外的檔案，一律 404。
   - API 在 /api/，後台 API 在 /api/admin/；回應一律 JSON，錯誤為 {"error": 代碼}。
-  - POST /api/admin/login：PIN 正確 200 並設定 Cookie admin_token
-    （HttpOnly、SameSite=Strict、Path=/api/admin、不設期限）；PIN 錯 401；格式錯 400。
+  - POST /api/admin/login：PIN 正確 200 {"token": 憑證}；PIN 錯 401；格式錯 400；
+    沒有設定 PIN 時 503 pin_not_configured（D-120，不再設 Cookie）。
+  - 後台 API 的憑證放在 Authorization: Bearer 標頭（D-120）。
   - GET /api/admin/session：已登入 200 {"logged_in": true}。
   - /api/admin/ 底下：先檢查登入（未登入 401），已登入但路徑不存在 404。
 - D-087：PUT、PATCH、DELETE（任何路徑）一律 405 {"error": "method_not_allowed"}。
@@ -18,6 +19,8 @@
   資料庫第一次用到時才開啟；沒有模型檔時照樣啟動，計算一律失敗。
 - D-105：GET /api/admin/summary（需登入）→ 後台四項內容（流程在 app/admin_service.py）。
 - D-102、D-103：長者、排便日誌、每日失禁、通知按鈕與回報、目前通知、畫面內容（流程在 app/app_service.py）。
+- D-120：只對設定檔 server.allowed_origins（GitHub Pages）回跨網站（CORS）標頭；OPTIONS 預檢回 204；
+  瀏覽器要求存取本機網路時回 Access-Control-Allow-Private-Network: true。
 
 各功能的 API 在對應任務（T-30 之後）加入。
 啟動：python -m app.server
@@ -29,14 +32,13 @@ import sys
 import threading
 import traceback
 from datetime import datetime
-from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import parse_qs, unquote, urlsplit
 from zoneinfo import ZoneInfo
 
-from app import admin_service
+from app import admin_auth, admin_service
 from app.admin_auth import AdminSessions
 from app.app_service import AppService
 from app.config import load_settings
@@ -46,7 +48,7 @@ from app.storage import Storage
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-COOKIE_NAME = "admin_token"
+BEARER = "Bearer "
 ADMIN_API = "/api/admin"
 # D-110：log 中換行以外的控制字元轉成 \x..，避免請求內容偽造出假的 log 行
 _CONTROL_CHARS = {c: f"\\x{c:02x}" for c in (*range(0x20), *range(0x7F, 0xA0)) if c != 0x0A}
@@ -116,11 +118,26 @@ class RequestHandler(BaseHTTPRequestHandler):
     server: AppServer
 
     # ---- 回應 ----
+    def _cors_headers(self) -> dict:
+        """D-120：只對允許的來源（GitHub Pages）回跨網站標頭。"""
+        origin = self.headers.get("Origin")
+        if origin is None or origin not in load_settings().get("server.allowed_origins"):
+            return {}
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Vary": "Origin",
+            "Access-Control-Allow-Methods": "GET, POST",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+        }
+        if (self.headers.get("Access-Control-Request-Private-Network") or "").lower() == "true":
+            headers["Access-Control-Allow-Private-Network"] = "true"
+        return headers
+
     def _send(self, status: int, content_type: str, body: bytes, headers: Optional[dict] = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        for name, value in (headers or {}).items():
+        for name, value in {**self._cors_headers(), **(headers or {})}.items():
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
@@ -144,15 +161,11 @@ class RequestHandler(BaseHTTPRequestHandler):
         return path == ADMIN_API or path.startswith(ADMIN_API + "/")
 
     def _token(self) -> Optional[str]:
-        header = self.headers.get("Cookie")
-        if not header:
+        """D-120：Authorization: Bearer 憑證。"""
+        header = self.headers.get("Authorization") or ""
+        if not header.startswith(BEARER):
             return None
-        try:
-            cookie = SimpleCookie(header)
-        except CookieError:
-            return None
-        morsel = cookie.get(COOKIE_NAME)
-        return morsel.value if morsel else None
+        return header[len(BEARER):] or None
 
     # ---- 方法 ----
     def _safely(self, handler: Callable[[], None]) -> None:
@@ -174,6 +187,18 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         self._safely(self._post)
+
+    def do_OPTIONS(self) -> None:
+        self._safely(self._preflight)
+
+    def _preflight(self) -> None:
+        """D-120：跨網站預檢；不是允許的來源就不回 CORS 標頭（瀏覽器會擋下）。"""
+        self._discard_body()
+        self.send_response(204)
+        for name, value in self._cors_headers().items():
+            self.send_header(name, value)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _get(self) -> None:
         path = self._path()
@@ -292,12 +317,14 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict) or "pin" not in data:
             self._error(400, "bad_request")
             return
+        if admin_auth.configured_pin() is None:
+            self._error(503, "pin_not_configured")  # D-120
+            return
         token = self.server.sessions.login(data["pin"])
         if token is None:
             self._error(401, "wrong_pin")
             return
-        cookie = f"{COOKIE_NAME}={token}; HttpOnly; SameSite=Strict; Path={ADMIN_API}"
-        self._json(200, {"ok": True}, headers={"Set-Cookie": cookie})
+        self._json(200, {"token": token})
 
     # ---- 靜態檔案 ----
     def _resolve_static(self, path: str) -> Optional[Path]:
@@ -345,6 +372,10 @@ def main() -> None:
     print(f"伺服器已啟動：http://{host}:{port}/（後台：/admin/）")
     if httpd.model is None:
         print("提醒：找不到模型檔（data/model/），風險計算會一律失敗；請先執行 python -m devtools.train")
+    if admin_auth.configured_pin() is None:
+        print(f"提醒：還沒有設定後台 PIN，後台無法登入；請設定環境變數 {admin_auth.ENV_VAR}，"
+              f"或建立 {load_settings().get('admin.pin_file')}，內容為 {{\"admin_pin\": \"你的 PIN\"}}（D-120）")
+    print(f"允許跨網站呼叫的來源：{', '.join(load_settings().get('server.allowed_origins'))}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

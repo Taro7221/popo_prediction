@@ -1471,6 +1471,27 @@
   - jsdom 不會套用 `style.css`，測試只能檢查 class、`aria-current` 與 CSS 原始碼；實際畫面仍需在瀏覽器確認。
   - 顏色、尺寸以外的設計（例如圖示、動畫）不在這次範圍。
 
+## D-120｜前台、後台放上 GitHub Pages；後端在本機；PIN 不進版本庫（T-79、T-80；修正 D-073、D-081、D-082、D-087、D-117）
+- 對應：D-059、D-063、D-065、D-072、D-073、D-081、D-082、D-087、D-092、D-117；design B5、B6；NFR-01
+- 日期：2026-12-07
+- 決定（使用者選擇：前端放 Pages、後端另外架站且**先在本機執行**；repo 維持公開、換掉 PIN；憑證改用 Authorization 標頭；模型檔進版本庫）：
+  - **部署**：前台與後台的網頁以 GitHub Actions 編譯後放上 GitHub Pages（`https://taro7221.github.io/popo_prediction/`，後台在 `/admin/`）。Python 伺服器仍只在本機執行（`127.0.0.1:8000`，D-082 不變）；Pages 上的網頁呼叫本機伺服器。本機直接開 `http://127.0.0.1:8000/` 的用法不變。
+    - 編譯時的兩個設定：網址前綴 `VITE_BASE`（Pages 用 `/popo_prediction/`，本機用 `/`）、API 位址 `VITE_API_BASE`（Pages 用 `http://127.0.0.1:8000`，取自設定檔 `server.host`、`server.port`；本機留空＝同一個網站）。
+    - API 位址由 `main.ts` 加在 `fetch` 外面，`app.ts`、`admin.ts` 仍只寫 `/api/…`（design B5、B6）。
+    - Pages 的首頁用前台的 `index.html`。repo 的 Settings → Pages → Source 要由使用者設為「GitHub Actions」。
+  - **跨網站（CORS）**：伺服器只對設定檔 `server.allowed_origins`（`https://taro7221.github.io`）回 `Access-Control-Allow-Origin`，允許 `GET`、`POST` 與 `Content-Type`、`Authorization` 標頭；`OPTIONS` 預檢回 204。瀏覽器要求存取本機網路時（`Access-Control-Request-Private-Network: true`）回 `Access-Control-Allow-Private-Network: true`。其他來源不回這些標頭。
+  - **後台憑證**（修正 D-081、D-082）：登入成功回 `{"token": …}`，不再設 Cookie；後台 API 一律看 `Authorization: Bearer <憑證>`。後台網頁把憑證存在 `sessionStorage`（關掉分頁就失效），不存 PIN。憑證仍只存在伺服器記憶體、伺服器重開就失效。
+  - **PIN**（修正 D-073；落實 D-117「PIN 不進版本庫」）：`config/settings.json` 移除 `admin.pin`。PIN 依序讀環境變數 `POPO_ADMIN_PIN`、沒有就讀 `config/secrets.json` 的 `admin_pin`（此檔加入 `.gitignore`，由使用者自己建立）。兩者都沒有時，登入一律回 **503 `{"error": "pin_not_configured"}`**，伺服器啟動時印出提醒。比對規則不變（完全一致、不鎖定，D-081）。
+    - 0000 已在 git 歷史中，刪檔也刪不掉；**新 PIN 由使用者自己決定**，不寫進任何會進版本庫的檔案。
+  - **模型檔進版本庫**（修正 D-087、D-092 的 `data/` 全部不進版本庫）：`data/model/`（權重、H0、門檻、驗收結果，共約 12 KB）進版本庫；模擬資料、資料庫仍不進。
+  - **repo 維持公開**（修正 D-117）：免費帳號的 GitHub Pages 只能用在公開 repo。
+- 理由：使用者選擇；Authorization 標頭不受瀏覽器擋跨網站 Cookie 影響；PIN 只放在使用者電腦上。
+- 已知限制：
+  - Pages 上的網頁只在**有執行本機伺服器的那台電腦**上能用；其他人打開只會看到「無法連線」。
+  - Chrome 等瀏覽器可能會詢問是否允許網站存取本機網路，要按允許；Safari 可能不允許 https 網頁呼叫 http 的本機位址。
+  - 憑證放在 `sessionStorage`，同一分頁中的程式讀得到（不再是 HttpOnly）。
+  - Pages 網址中的帳號名稱（taro7221）會寫進設定檔與部署設定；這是 repo 本身已公開的名稱。
+
 ---
 
 ## 決策中仍待確認的項目（2026-12-01 更新）

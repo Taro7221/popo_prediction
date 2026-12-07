@@ -19,12 +19,13 @@
 import http.client
 import importlib
 import json
+import os
 import tempfile
 import threading
 import unittest
 from datetime import datetime, timedelta
-from http.cookies import SimpleCookie
 from pathlib import Path
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 TAIPEI = ZoneInfo("Asia/Taipei")
@@ -44,6 +45,9 @@ class AdminApiTestCase(unittest.TestCase):
     with_elder = True
 
     def setUp(self):
+        env = mock.patch.dict(os.environ, {"POPO_ADMIN_PIN": "0000"})  # 測試用的 PIN（D-120）
+        env.start()
+        self.addCleanup(env.stop)
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         root = Path(self.tmp.name)
         self.model_dir = root / "model"
@@ -64,11 +68,11 @@ class AdminApiTestCase(unittest.TestCase):
         self.thread.join(timeout=5)
         self.tmp.cleanup()
 
-    def call(self, method, path, payload=None, cookie=None):
+    def call(self, method, path, payload=None, token=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
         headers = {"Content-Type": "application/json"}
-        if cookie:
-            headers["Cookie"] = f"admin_token={cookie}"
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         conn.request(method, path, body=None if payload is None else json.dumps(payload), headers=headers)
         resp = conn.getresponse()
         text = resp.read().decode("utf-8")
@@ -77,9 +81,8 @@ class AdminApiTestCase(unittest.TestCase):
         return resp.status, json.loads(text), set_cookie
 
     def summary(self):
-        _, _, set_cookie = self.call("POST", "/api/admin/login", {"pin": "0000"})
-        token = SimpleCookie(set_cookie)["admin_token"].value
-        status, data, _ = self.call("GET", "/api/admin/summary", cookie=token)
+        _, login, _ = self.call("POST", "/api/admin/login", {"pin": "0000"})
+        status, data, _ = self.call("GET", "/api/admin/summary", token=login["token"])
         self.assertEqual(status, 200)
         return data
 
