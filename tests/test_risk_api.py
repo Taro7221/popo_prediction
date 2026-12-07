@@ -2,6 +2,10 @@
 
 對應案例：test-cases.md 第 11.5c 節 TC-API-01～TC-API-16。
 依據：D-008、D-028、D-048、D-053、D-077、D-087、D-091、D-092、D-097、D-099、D-101；design B1、B2。
+D-121、D-123 起：風險改為「從現在起 30 分鐘」：每次查詢都以伺服器時鐘的現在為時窗起點，
+用 R21 挑最近 180 分鐘內最近 3 餐、M2 encode_now_features（38 個特徵）計算；
+180 分鐘內沒有進食 → state "no_recent_meal"、risk null；計算紀錄只在 (狀態, 等級) 改變或新發通知時存；
+失敗可隨時以現在重算（沒有「放棄計算」）；通知表的 meal_time 欄存時窗起點。
 
 本測試同時定義的介面：
 - R11（app/storage.py）新增：
@@ -49,6 +53,7 @@ deepsurv = importlib.import_module("app.model.deepsurv")
 probability = importlib.import_module("app.rules.probability")
 notification = importlib.import_module("app.rules.notification")
 risk_level = importlib.import_module("app.rules.risk_level")
+recent_meals = importlib.import_module("app.rules.recent_meals")
 
 
 def at(minutes=0, seconds=0):
@@ -70,7 +75,7 @@ class Clock:
 def make_model_dir(root: Path, h0: float) -> Path:
     path = root / f"model_{h0}"
     torch.manual_seed(0)
-    deepsurv.save_model(path, deepsurv.DeepSurv(), h0)
+    deepsurv.save_model(path, deepsurv.DeepSurv(deepsurv.N_NOW_FEATURES), h0)  # D-121：38 個特徵
     return path
 
 
@@ -138,9 +143,12 @@ class ApiTestCase(unittest.TestCase):
         self.app.stop()
         self.app = Running(self.db_path, self.model_dir, self.clock)
 
-    def expected_probability(self, meal_time, water, fiber="多", fat="適中", stimulant="少"):
+    def expected_probability(self, now, meals):
+        """meals：[(進食時間, 飲水量)]，等級固定為 body() 的預設；用 R21 挑最近幾餐後計算（D-121）。"""
         model, h0 = deepsurv.load_model(self.model_dir)
-        r = deepsurv.predict(model, deepsurv.encode_features(meal_time, fiber, fat, stimulant, water))
+        items = [{"time": t, "fiber": "多", "fat": "適中", "stimulant": "少", "water_ml": w} for t, w in meals]
+        recent = recent_meals.select_recent_meals(now, items)
+        r = deepsurv.predict(model, deepsurv.encode_now_features(now, recent))
         return probability.event_probability(h0, r)
 
 
@@ -150,13 +158,14 @@ class TestCreate(ApiTestCase):
         status, data = self.post_record()
         self.assertEqual(status, 201)
         risk = data["risk"]
-        p = self.expected_probability(at(0), 250)
+        p = self.expected_probability(at(1), [(at(0), 250)])
+        self.assertEqual(data["state"], "ok")
         self.assertEqual(risk["status"], "ok")
         self.assertAlmostEqual(risk["probability"], p, places=12)
         self.assertEqual(risk["percent_text"], risk_level.percent_text(p))
         self.assertEqual(risk["level"], risk_level.risk_level(p))
-        self.assertEqual(risk["window_start"], iso(at(0)))
-        self.assertEqual(risk["window_end"], iso(at(30)))
+        self.assertEqual(risk["window_start"], iso(at(1)))  # D-121：從現在（送出時）起算
+        self.assertEqual(risk["window_end"], iso(at(31)))
         self.assertIsNone(risk["message"])
         self.assertFalse(risk["retry_available"])
 
@@ -177,7 +186,7 @@ class TestCreate(ApiTestCase):
         first = self.app.storage.list_diet_records()[0]
         self.assertIsNone(first["water_ml"])  # 原始輸入不變（design B2）
         self.assertEqual(first["water_imputed_ml"], 500)  # W0＝1,500 ÷ 3（D-097）
-        self.assertAlmostEqual(data["risk"]["probability"], self.expected_probability(at(0), 500), places=12)
+        self.assertAlmostEqual(data["risk"]["probability"], self.expected_probability(at(1), [(at(0), 500)]), places=12)
 
         self.clock.now = at(60 * 5)
         self.post_record(meal_time=iso(at(60 * 4)), water_ml=300)
@@ -218,14 +227,25 @@ class TestCreate(ApiTestCase):
                 self.assertEqual(status, 422)
                 self.assertIn("meal_time", data["invalid_fields"])
 
-    def test_TC_API_07_exactly_30_minutes_late_is_not_computed(self):
-        self.clock.now = at(30)
+    def test_TC_API_07_late_entry_within_lookback_is_computed(self):
+        """D-123：補登不再「不計算」；進食後 100 分鐘才送出，仍以現在起算。"""
+        self.clock.now = at(100)
         status, data = self.post_record()
         self.assertEqual(status, 201)
-        self.assertEqual(data["risk"]["status"], "not_computed")
-        self.assertIsNone(data["risk"]["notification"])
-        self.assertIsNone(data["risk"]["probability"])
-        self.assertEqual(self.app.storage.list_computations()[0]["status"], "not_computed")
+        self.assertEqual(data["risk"]["status"], "ok")
+        self.assertEqual(data["risk"]["window_start"], iso(at(100)))
+        self.assertAlmostEqual(data["risk"]["probability"], self.expected_probability(at(100), [(at(0), 250)]), places=12)
+
+    def test_late_entry_beyond_lookback_has_no_risk(self):
+        """進食超過 180 分鐘才送出：存檔，但沒有近期進食，不計算、不存計算紀錄。"""
+        lookback = load_settings().get("nowcast.lookback_minutes")
+        self.clock.now = at(lookback)
+        status, data = self.post_record()
+        self.assertEqual(status, 201)
+        self.assertEqual(data["state"], "no_recent_meal")
+        self.assertIsNone(data["risk"])
+        self.assertEqual(len(self.app.storage.list_diet_records()), 1)
+        self.assertEqual(self.app.storage.list_computations(), [])
         self.assertEqual(self.app.storage.list_notifications(), [])
 
     def test_TC_API_15_device_time_is_ignored(self):
@@ -253,18 +273,34 @@ class TestNotification(ApiTestCase):
         self.assertEqual(risk["level"], "高")
         note = risk["notification"]
         self.assertIsNotNone(note)
-        expected = [iso(t) for t in notification.scheduled_times(at(1), at(0))]
+        expected = [iso(t) for t in notification.scheduled_times(at(1), at(1))]  # D-123：以時窗起點判斷
         self.assertEqual(note["scheduled_times"], expected)
         stored = self.app.storage.list_notifications()
         self.assertEqual(len(stored), 1)
         self.assertEqual(stored[0]["id"], note["id"])
         self.assertEqual(stored[0]["first_notified_at"], at(1))
+        self.assertEqual(stored[0]["meal_time"], at(1))  # 通知表的 meal_time 欄存時窗起點
         self.assertEqual(self.app.storage.list_computations()[0]["notification_id"], note["id"])
 
         self.clock.now = at(4)  # 第一次通知後 3 分鐘，仍在進行中（D-077）
         _, second = self.post_record(meal_time=iso(at(3)))
         self.assertEqual(second["risk"]["notification"]["id"], note["id"])
         self.assertEqual(len(self.app.storage.list_notifications()), 1)
+        self.assertEqual(len(self.app.storage.list_computations()), 1)  # 等級沒變、沒有新通知 → 不存
+
+    def test_new_notification_after_in_progress_ends(self):
+        """D-077：第一次通知第 10 分鐘以後再算出高風險 → 新通知；新發通知時存一筆計算紀錄。"""
+        self.post_record()
+        self.clock.now = at(11)  # 第 10 分鐘（含）仍在進行中
+        _, data = self.current()
+        self.assertEqual(len(self.app.storage.list_notifications()), 1)
+        self.clock.now = at(12)
+        _, data = self.current()
+        notes = self.app.storage.list_notifications()
+        self.assertEqual(len(notes), 2)
+        self.assertEqual(data["risk"]["notification"]["id"], notes[-1]["id"])
+        self.assertEqual(notes[-1]["meal_time"], at(12))
+        self.assertEqual(len(self.app.storage.list_computations()), 2)
 
 
 class TestLowRisk(ApiTestCase):
@@ -285,6 +321,7 @@ class TestNoModel(ApiTestCase):
         status, data = self.post_record()
         self.assertEqual(status, 201)
         risk = data["risk"]
+        self.assertEqual(data["state"], "failed")
         self.assertEqual(risk["status"], "failed")
         self.assertEqual(risk["message"], "目前無法計算")
         self.assertTrue(risk["retry_available"])
@@ -293,45 +330,44 @@ class TestNoModel(ApiTestCase):
         self.assertEqual(len(self.app.storage.list_diet_records()), 1)
         self.assertEqual(self.app.storage.list_computations()[0]["status"], "failed")
 
-    def test_TC_API_11_three_retries_then_gave_up(self):
+    def test_TC_API_11_retry_recomputes_without_giving_up(self):
+        """D-123：沒有「放棄計算」；每次重算仍失敗，結果相同就不再存計算紀錄。"""
         self.post_record()
-        for minute, expected in ((5, "failed"), (8, "failed"), (11, "gave_up")):
+        for minute in (5, 8, 11, 14, 20):
             self.clock.now = at(minute)
             status, data = self.retry()
             self.assertEqual(status, 200)
-            self.assertEqual(data["risk"]["status"], expected)
-        self.assertEqual(data["risk"]["message"], "請改用原本的照顧方式")
-        self.assertFalse(data["risk"]["retry_available"])
-        self.clock.now = at(12)
-        self.assertEqual(self.retry(), (409, {"error": "retry_not_allowed"}))
-        self.assertEqual(len(self.app.storage.list_computations()), 4)
-
-    def test_TC_API_12_retry_after_window_is_rejected(self):
-        self.post_record()
-        self.clock.now = at(30)
-        self.assertEqual(self.retry(), (409, {"error": "retry_not_allowed"}))
+            self.assertEqual(data["risk"]["status"], "failed")
+            self.assertTrue(data["risk"]["retry_available"])
         self.assertEqual(len(self.app.storage.list_computations()), 1)
 
-    def test_TC_API_13_retry_count_survives_restart(self):
+    def test_TC_API_13_model_back_after_restart(self):
+        """模型檔補上後重開：下一次查詢就以現在算出結果，狀態改變 → 存一筆。"""
         self.post_record()
-        for minute in (5, 8):
-            self.clock.now = at(minute)
-            self.retry()
+        self.model_dir = make_model_dir(Path(self.tmp.name), HIGH_H0)
         self.restart()
-        self.clock.now = at(11)
+        self.clock.now = at(5)
+        _, data = self.current()
+        self.assertEqual(data["state"], "ok")
+        self.assertEqual(data["risk"]["window_start"], iso(at(5)))
+        self.assertEqual([c["status"] for c in self.app.storage.list_computations()], ["failed", "ok"])
+
+
+class TestRetry(ApiTestCase):
+    def test_TC_API_12_no_recent_meal_is_rejected(self):
+        self.assertEqual(self.retry(), (409, {"error": "retry_not_allowed"}))
+        self.post_record()
+        self.clock.now = at(load_settings().get("nowcast.lookback_minutes"))
+        self.assertEqual(self.retry(), (409, {"error": "retry_not_allowed"}))
+
+    def test_retry_recomputes_with_now(self):
+        _, created = self.post_record()
+        self.clock.now = at(5)
         status, data = self.retry()
         self.assertEqual(status, 200)
-        self.assertEqual(data["risk"]["status"], "gave_up")
-        _, now = self.current()
-        self.assertEqual(now["state"], "gave_up")
-
-
-class TestRetryRejected(ApiTestCase):
-    def test_TC_API_12_no_record_or_latest_ok(self):
-        self.assertEqual(self.retry(), (409, {"error": "retry_not_allowed"}))
-        self.post_record()
-        self.clock.now = at(5)
-        self.assertEqual(self.retry(), (409, {"error": "retry_not_allowed"}))
+        self.assertEqual(data["record_id"], created["record_id"])
+        self.assertEqual(data["risk"]["window_start"], iso(at(5)))
+        self.assertAlmostEqual(data["risk"]["probability"], self.expected_probability(at(5), [(at(0), 250)]), places=12)
 
 
 # ---------------------------------------------------------------- 目前風險
@@ -346,12 +382,36 @@ class TestCurrent(ApiTestCase):
         self.assertEqual(data["risk"]["probability"], created["risk"]["probability"])
         self.assertEqual(data["risk"]["notification"], created["risk"]["notification"])
 
-    def test_current_shows_latest_record(self):
+    def test_recomputed_with_now_on_each_query(self):
         self.post_record()
-        self.clock.now = at(60 * 5)
-        _, second = self.post_record(meal_time=iso(at(60 * 4)))
+        for minute in (20, 45, 90):
+            with self.subTest(minute=minute):
+                self.clock.now = at(minute)
+                _, data = self.current()
+                self.assertEqual(data["risk"]["window_start"], iso(at(minute)))
+                self.assertAlmostEqual(data["risk"]["probability"],
+                                       self.expected_probability(at(minute), [(at(0), 250)]), places=12)
+
+    def test_same_result_is_not_stored_again(self):
+        self.post_record()
+        self.clock.now = at(5)
+        for _ in range(3):
+            self.current()
+        self.assertEqual(len(self.app.storage.list_computations()), 1)
+
+    def test_recent_meals_together_and_latest_record_id(self):
+        self.post_record()
+        self.clock.now = at(61)
+        _, second = self.post_record(meal_time=iso(at(60)), water_ml=400)
         _, data = self.current()
         self.assertEqual(data["record_id"], second["record_id"])
+        self.assertAlmostEqual(data["risk"]["probability"],
+                               self.expected_probability(at(61), [(at(0), 250), (at(60), 400)]), places=12)
+
+    def test_no_recent_meal(self):
+        self.post_record()
+        self.clock.now = at(load_settings().get("nowcast.lookback_minutes"))
+        self.assertEqual(self.current(), (200, {"state": "no_recent_meal", "risk": None}))
 
     def test_current_after_restart(self):
         _, created = self.post_record()
@@ -410,7 +470,9 @@ class TestStorageAndResume(unittest.TestCase):
             done.start()
 
     def test_t_high_from_settings(self):
-        self.assertEqual(load_settings().get("risk.t_high"), 0.15376342145405156)
+        """D-122：新模型（D-121）在驗證集選出的門檻。"""
+        self.assertEqual(load_settings().get("risk.t_high"), 0.20641882416798454)
+        self.assertEqual(load_settings().source("risk.t_high"), "D-122")
 
 
 if __name__ == "__main__":

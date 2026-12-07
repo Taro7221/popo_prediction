@@ -57,7 +57,7 @@ DECIDED = [
     ("training.momentum", 0.9, "D-092"),
     ("training.max_epochs", 1000, "D-092"),
     ("training.early_stopping_patience", 20, "D-095"),
-    ("risk.t_high", 0.15376342145405156, "D-098"),
+    ("risk.t_high", 0.20641882416798454, "D-122"),
     ("water.upper_limit_ml", 2000, "D-097"),
     ("water.default_meals_per_day", 3, "D-097"),
 ]

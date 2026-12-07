@@ -9,6 +9,7 @@
     log 的錯誤追蹤分行顯示，每一行中換行以外的控制字元仍轉成「反斜線、x、兩位十六進位」（D-110）。
 
 「計算中斷」的狀態以直接寫入資料庫（只存飲食紀錄、不存計算紀錄）來模擬。
+D-123：伺服器改為每次查詢都以現在重算（D-121）；R10 的 MealComputation 規則保留，API 部分改為驗證「沒有計算紀錄也會正常算出結果」。
 時間、模型（固定種子的未訓練網路）都是範例資料（fixture）。
 """
 
@@ -102,7 +103,7 @@ class ServerTestCase(unittest.TestCase):
         root = Path(self.tmp.name)
         model_dir = root / "model"
         torch.manual_seed(0)
-        deepsurv.save_model(model_dir, deepsurv.DeepSurv(), 5.0)  # 機率接近 1 → 高風險
+        deepsurv.save_model(model_dir, deepsurv.DeepSurv(deepsurv.N_NOW_FEATURES), 5.0)  # 機率接近 1 → 高風險（D-121：38 個特徵）
         self.clock = Clock(at(1))
         self.storage = storage_mod.Storage(root / "x.db")
         self.storage.add_elder("阿嬤", at(-60 * 24))
@@ -134,48 +135,23 @@ class ServerTestCase(unittest.TestCase):
 
 
 class TestInterruptedApi(ServerTestCase):
-    def test_current_shows_unavailable_with_retry(self):
+    """D-123：每次查詢都以現在重算（D-121），沒有計算紀錄的飲食紀錄也會正常算出結果（D-109 的這部分不再適用）。"""
+
+    def test_record_without_computation_is_recomputed(self):
         rid = self.interrupted_record(at(1))
         self.clock.now = at(5)
         status, data = self.call("GET", "/api/risk/current")
         self.assertEqual(status, 200)
-        self.assertEqual((data["state"], data["record_id"]), ("failed", rid))
-        risk = data["risk"]
-        self.assertEqual(risk["status"], "failed")
-        self.assertEqual(risk["message"], "目前無法計算")  # D-028
-        self.assertTrue(risk["retry_available"])
-        self.assertIsNone(risk["probability"])
-        self.assertIsNone(risk["notification"])
-        self.assertEqual(self.storage.list_computations(rid), [])  # 不補寫計算紀錄
-
-    def test_retry_computes_normally(self):
-        rid = self.interrupted_record(at(1))
-        self.clock.now = at(6)
-        status, data = self.call("POST", "/api/risk/retry")
-        self.assertEqual(status, 200)
-        risk = data["risk"]
-        self.assertEqual((risk["status"], risk["level"]), ("ok", "高"))
-        self.assertEqual(risk["window_start"], MEAL.isoformat())
-        self.assertIsNotNone(risk["notification"])
+        self.assertEqual((data["state"], data["record_id"]), ("ok", rid))
+        self.assertEqual(data["risk"]["window_start"], at(5).isoformat())
         self.assertEqual(len(self.storage.list_computations(rid)), 1)
-        _, current = self.call("GET", "/api/risk/current")
-        self.assertEqual(current["state"], "ok")
 
-    def test_no_retry_at_window_end(self):
-        self.interrupted_record(at(1))
-        self.clock.now = at(30)
-        _, data = self.call("GET", "/api/risk/current")
-        self.assertEqual(data["state"], "failed")
-        self.assertFalse(data["risk"]["retry_available"])
-        self.assertEqual(self.call("POST", "/api/risk/retry"), (409, {"error": "retry_not_allowed"}))
-
-    def test_late_entry_is_not_computed(self):
+    def test_late_submission_within_lookback_is_computed(self):
         self.interrupted_record(at(30))
         self.clock.now = at(31)
         _, data = self.call("GET", "/api/risk/current")
-        self.assertEqual((data["state"], data["risk"]["status"]), ("not_computed", "not_computed"))
-        self.assertFalse(data["risk"]["retry_available"])
-        self.assertEqual(self.call("POST", "/api/risk/retry"), (409, {"error": "retry_not_allowed"}))
+        self.assertEqual(data["state"], "ok")
+        self.assertTrue(self.call("POST", "/api/risk/retry")[0] == 200)
 
 
 class TestUnexpectedError(ServerTestCase):

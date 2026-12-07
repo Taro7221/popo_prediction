@@ -1578,3 +1578,31 @@
 ### 驗證
 - 全部 Python 測試 539 項通過。
 - 以新規則重跑 T-81 的正式規模訓練（暫存資料夾）：T_high＝0.2064；驗證集 Precision 27.2%、Recall 20.4%；測試集 TP 704、FP 2,193、FN 3,238、TN 47,592，**Precision 24.3%、Recall 17.9%，未達標**；約 5% 的時間點判為高風險。
+
+## 2026-12-07｜T-82 「從現在起 30 分鐘」：伺服器與規則、換模型（D-121、D-122、D-123）
+
+### 使用者請我做的事
+- 依 D-121 完成伺服器與規則（使用者交由背景分支執行，不在電腦前）。
+
+### 決定（`decisions.md` D-123；細節依 D-121 與使用者同意的設計）
+- R10 新增 `assess_now`：以開始計算的現在為時窗起點，R4→R5（含逾時）→R6→R7；失敗可隨時重算，沒有「放棄計算」。原本的 `MealComputation` 保留但伺服器不再使用。
+- GET /api/risk/current 每次以現在重算；沒有紀錄 → `no_diet_record`；180 分鐘內沒有進食 → `no_recent_meal`。
+- 通知表的 meal_time 欄存時窗起點；計算紀錄只在 (狀態, 等級) 改變或新發通知時存。
+- POST /api/diet-records 存檔後回傳現在的風險（補登不再「不計算」）；POST /api/risk/retry 以現在重算，沒有近期進食 → 409。
+- D-109 中「沒有計算紀錄視為失敗」不再適用（已在 D-109 註記）；design.md R10、test-cases.md TC-000 已更新。
+
+### 我做的事
+- 先寫文件（D-123、D-109 註記、design.md、test-cases.md、tasks.md）。
+- 先寫測試並確認失敗（31 項失敗／錯誤，原因為舊流程、舊門檻、尚無 `assess_now`）：新增 `tests/test_now_risk.py`（8 項）；改寫 `tests/test_risk_api.py`（時窗從現在起算、180 分鐘內補登照算、超過不算、通知與紀錄規則、重算不限次數、門檻 0.2064）、`tests/test_interrupted.py` 的 API 部分（沒有計算紀錄也會正常算出）、`tests/test_integration.py` 的 TC-000（時窗 12:01～12:31，模型替身 38 個特徵）、`tests/test_settings.py`（`risk.t_high`）。實作前記錄 SHA-256，實作後確認沒有被修改。
+- 實作：`app/rules/risk_pipeline.py`（`assess_now`）、`app/risk_service.py`（改為每次以現在重算）、`config/settings.json`（`risk.t_high`＝0.20641882416798454，來源 D-122）、`devtools/e2e_server.py`（測試替身改 38 個特徵）。
+- 換模型：執行 `python -m devtools.nowcast`，`data/model/` 換成新模型（38 個特徵）。
+
+### 新模型驗收（data/model/acceptance.json，評估單位為時間點）
+- T_high＝0.2064、H0＝0.2176；測試集 53,727 個時間點：TP 704、FP 2,193、FN 3,238、TN 47,592；**Precision 24.3%、Recall 17.9%，未達標**（D-042）；後台顯示「Precision 24%（目標 70%）未達標、Recall 18%（目標 80%）未達標」。
+
+### 驗證
+- 全部 Python 測試 550 項通過；`npm test` 117 項通過（含端到端）；型別檢查、`npm run build` 成功。
+
+### 假設與待決定
+- 風險高時，通知約每 10 分鐘重新開始一次（D-077 原規則，第一次通知第 10 分鐘後再算出高風險就發新通知）；是否合併或延長，待使用者決定。
+- 舊的「每餐」工具（`devtools/train.py` 的 `run`、`select_threshold.py`、`acceptance.py`）執行時會把 `data/model/` 覆寫回舊模型；目前保留未刪。

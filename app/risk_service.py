@@ -1,10 +1,12 @@
-"""飲食紀錄與風險 API 的流程（D-101）：R1 → R11 → R2 → M2 → R10（R4～R7）→ R11。
+"""飲食紀錄與風險 API 的流程（D-101；D-121、D-123 起改為「從現在起 30 分鐘」）。
 
 - 送出時間一律用伺服器時鐘（D-101）。
 - 飲水量留空時用 R2 補值，以先前的飲食紀錄為歷史；補值另存（design B2）。
-- 每一次計算（含重算、含不計算）都存一筆計算紀錄；重算狀態依紀錄還原。
-- 高風險時依 R7 新增通知或沿用進行中的通知。
-- 沒有模型時計算一律失敗（「目前無法計算」）。
+- 每次查詢目前風險、送出飲食紀錄、按重新計算，都以「現在」重算（D-121）：
+  R21 挑最近 180 分鐘內最近 3 餐 → M2 encode_now_features → R10 assess_now（R4～R7）。
+- 計算紀錄只在 (狀態, 等級) 與上一筆不同、或新發通知時存（D-123）。
+- 高風險時依 R7 新增通知或沿用進行中的通知；通知表的 meal_time 欄存時窗起點（D-123）。
+- 沒有模型時計算一律失敗（「目前無法計算」），可隨時重算。
 - 回傳 (HTTP 狀態碼, 可轉成 JSON 的內容)；時間一律 ISO 8601（帶時區）；收到的時間換算成台北時間（D-104）。
 """
 
@@ -13,11 +15,12 @@ from typing import Any, Callable, Optional
 from zoneinfo import ZoneInfo
 
 from app.config import load_settings
-from app.model.deepsurv import encode_features, predict
+from app.model.deepsurv import encode_now_features, predict
 from app.rules.diet_record import validate_diet_record
 from app.rules.notification import NEW_NOTIFICATION, REUSE, scheduled_times
+from app.rules.recent_meals import select_recent_meals
 from app.rules.risk_level import percent_text
-from app.rules.risk_pipeline import FAILED, NOT_COMPUTED, UNAVAILABLE_MESSAGE, MealComputation, RetryNotAllowed
+from app.rules.risk_pipeline import assess_now
 from app.rules.water_imputation import water_feature
 from app.storage import Storage
 
@@ -86,28 +89,41 @@ class RiskService:
             "notification": self._notification_json(computation["notification_id"]),
         }
 
-    def _features(self, record: dict) -> list:
-        water = record["water_ml"] if record["water_ml"] is not None else record["water_imputed_ml"]
-        return encode_features(record["meal_time"], record["fiber"], record["fat"], record["stimulant"], water)
+    def _recent(self, records: list, now: datetime) -> list:
+        """R21：最近幾餐；飲水量用填寫值，留空用已存的補值（D-121）。"""
+        items = [
+            {**r, "time": r["meal_time"], "water_ml": r["water_ml"] if r["water_ml"] is not None else r["water_imputed_ml"]}
+            for r in records
+        ]
+        return select_recent_meals(now, items)
 
-    def _run(self, record: dict, computation: MealComputation, action: Callable) -> tuple:
-        """執行一次計算（start 或 retry），處理通知並存計算紀錄。"""
+    def _assess(self) -> Optional[dict]:
+        """以現在重算；沒有紀錄或沒有近期進食時回傳只有 state 的內容。"""
         storage = self._storage()
+        records = storage.list_diet_records()
+        if not records:
+            return {"state": "no_diet_record", "risk": None}
+        now = self._clock()
+        recent = self._recent(records, now)
+        if not recent:
+            return {"state": "no_recent_meal", "risk": None}  # D-121
+        features = encode_now_features(
+            now, [{k: m[k] for k in ("time", "fiber", "fat", "stimulant", "water_ml")} for m in recent]
+        )
         latest = self._latest_notification()
         active_first = latest["first_notified_at"] if latest else None
-        started = self._clock()
-        outcome = action(active_first)
+        outcome = assess_now(self._model_for(features), self._h0, self._clock, self._t_high(), active_first)
         finished = self._clock()
 
         notification_id = None
         if outcome.notification == NEW_NOTIFICATION:
-            notification_id = storage.add_notification(record["meal_time"], finished)
+            notification_id = storage.add_notification(outcome.window_start, finished)  # D-123：存時窗起點
         elif outcome.notification == REUSE and latest is not None:
             notification_id = latest["id"]
 
         row = {
-            "diet_record_id": record["id"],
-            "started_at": started,
+            "diet_record_id": recent[0]["id"],
+            "started_at": now,
             "finished_at": finished,
             "status": outcome.status,
             "probability": outcome.probability,
@@ -117,29 +133,12 @@ class RiskService:
             "notification_id": notification_id,
             "message": outcome.message,
         }
-        storage.add_computation(row)
-        return self._risk_json(row, outcome.retry_available)
-
-    def _restore(self, record: dict) -> tuple:
-        computations = self._storage().list_computations(record["id"])
-        if not computations:
-            # D-109：計算中斷，沒有計算紀錄；依 R10 還原，不補寫紀錄
-            restored = MealComputation.interrupted(
-                record["meal_time"], record["submitted_at"], self._model_for(self._features(record)),
-                self._h0, self._clock, self._t_high(),
-            )
-            last = {
-                "status": restored.status, "probability": None, "level": None, "window_start": None,
-                "window_end": None, "notification_id": None,
-                "message": UNAVAILABLE_MESSAGE if restored.status == FAILED else None,
-            }
-            return restored, last
-        last = computations[-1]
-        restored = MealComputation.resume(
-            record["meal_time"], record["submitted_at"], self._model_for(self._features(record)),
-            self._h0, self._clock, self._t_high(), last["status"], len(computations) - 1,
-        )
-        return restored, last
+        computations = storage.list_computations()
+        last = computations[-1] if computations else None
+        changed = last is None or (last["status"], last["level"]) != (row["status"], row["level"])
+        if changed or outcome.notification == NEW_NOTIFICATION:  # D-123
+            storage.add_computation(row)
+        return {"state": outcome.status, "record_id": recent[0]["id"], "risk": self._risk_json(row, outcome.retry_available)}
 
     # ---- API ----
     def create(self, payload: Any) -> tuple:
@@ -170,35 +169,15 @@ class RiskService:
             history = [{"time": r["meal_time"], "water_ml": r["water_ml"]} for r in storage.list_diet_records()]
             imputed = water_feature(entry["meal_time"], None, history).value
         record_id = storage.add_diet_record({**entry, "confirmed_over_limit": confirmed}, imputed, submitted_at)
-        record = storage.list_diet_records()[-1]
-        assert record["id"] == record_id
-
-        computation = MealComputation(
-            record["meal_time"], submitted_at, self._model_for(self._features(record)),
-            self._h0, self._clock, self._t_high(),
-        )
-        risk = self._run(record, computation, lambda active: computation.start(active))
-        return 201, {"record_id": record_id, "risk": risk}
+        result = self._assess()
+        return 201, {"record_id": record_id, "state": result["state"], "risk": result["risk"]}
 
     def current(self) -> tuple:
-        records = self._storage().list_diet_records()
-        if not records:
-            return 200, {"state": "no_diet_record", "risk": None}
-        record = records[-1]
-        restored, last = self._restore(record)
-        risk = self._risk_json(last, restored.can_retry(self._clock()))
-        return 200, {"state": last["status"], "record_id": record["id"], "risk": risk}
+        return 200, self._assess()
 
     def retry(self) -> tuple:
-        records = self._storage().list_diet_records()
-        if not records:
+        """D-123：以現在再算一次；沒有近期進食時不能重算。"""
+        result = self._assess()
+        if result["risk"] is None:
             return 409, {"error": "retry_not_allowed"}
-        record = records[-1]
-        restored, last = self._restore(record)
-        if last["status"] == NOT_COMPUTED or not restored.can_retry(self._clock()):
-            return 409, {"error": "retry_not_allowed"}
-        try:
-            risk = self._run(record, restored, lambda active: restored.retry(active))
-        except RetryNotAllowed:
-            return 409, {"error": "retry_not_allowed"}
-        return 200, {"record_id": record["id"], "risk": risk}
+        return 200, result

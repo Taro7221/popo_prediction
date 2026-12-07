@@ -164,6 +164,43 @@ class MealComputation:
         return Outcome(status=FAILED, message=UNAVAILABLE_MESSAGE, retry_available=self.can_retry(now))
 
 
+def assess_now(
+    model: Callable[[], float],
+    h0: float,
+    clock: Callable[[], datetime],
+    t_high: Optional[float] = None,
+    active_first_notified_at: Optional[datetime] = None,
+) -> Outcome:
+    """D-121、D-123：「從現在起 30 分鐘」；時窗起點＝開始計算的現在。失敗可隨時重算，沒有「放棄計算」。"""
+    started_at = clock()
+    r, result = None, None
+    try:
+        r = model()
+    except Exception:
+        r = None
+    finished_at = clock()
+    if r is not None:
+        try:
+            result = convert(h0, r, started_at)  # 時窗從現在起算（D-121）
+        except Exception:
+            result = None
+
+    check = check_output(r, result, started_at, finished_at)
+    if not check.ok:
+        return Outcome(status=FAILED, message=UNAVAILABLE_MESSAGE, retry_available=True)
+
+    shown = display(check.probability, t_high)
+    return Outcome(
+        status=OK,
+        probability=check.probability,
+        percent_text=shown.percent_text,
+        level=shown.level,
+        window_start=check.window_start,
+        window_end=check.window_end,
+        notification=on_new_result(shown.level, active_first_notified_at, finished_at),
+    )
+
+
 def display_state(computation: Optional[MealComputation]) -> str:
     """畫面狀態；還沒有任何飲食紀錄時為 no_diet_record（說明文字待 D-062）。"""
     if computation is None:

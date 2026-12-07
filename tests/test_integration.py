@@ -7,6 +7,7 @@ NFR-01（瀏覽器可使用 FR-01～FR-07，D-082）的伺服器端部分：前�
 TC-000 的「模型輸出固定為高風險」：用固定種子的未訓練網路＋很大的 H0，機率接近 1（與 test_risk_api 相同的替身）。
 TC-000 的「12:01 顯示結果與第一次通知」：測試時鐘在伺服器收到飲食紀錄時是 12:01，
 代表 12:00 進食、12:01 算完（計算花費的時間不是本案例要驗證的，D-009 由 TC-R10 系列驗證）。
+D-121、D-123：風險改為「從現在起 30 分鐘」，12:01 送出時時窗＝12:01～12:31；模型替身為 38 個特徵。
 時間、稱呼、飲水量都是範例資料（fixture）。
 """
 
@@ -62,7 +63,7 @@ class IntegrationTestCase(unittest.TestCase):
         model_dir = root / "model"
         if self.with_model:
             torch.manual_seed(0)
-            deepsurv.save_model(model_dir, deepsurv.DeepSurv(), 5.0)  # 機率接近 1 → 高風險
+            deepsurv.save_model(model_dir, deepsurv.DeepSurv(deepsurv.N_NOW_FEATURES), 5.0)  # 機率接近 1 → 高風險
         self.clock = Clock(at("07:00", YESTERDAY))
         self.storage = storage_mod.Storage(root / "x.db")
         self.httpd = server.create_server("127.0.0.1", 0, static_dir=root, storage=self.storage,
@@ -119,8 +120,8 @@ class TestTC000(IntegrationTestCase):
         self.assertEqual(record["water_imputed_ml"], 250)  # 步驟 2：(200＋300)÷2
         risk = data["risk"]
         self.assertEqual((risk["status"], risk["level"]), ("ok", "高"))
-        self.assertEqual(risk["window_start"], at("12:00").isoformat())  # 步驟 5
-        self.assertEqual(risk["window_end"], at("12:30").isoformat())
+        self.assertEqual(risk["window_start"], at("12:01").isoformat())  # 步驟 5（D-121：從現在起算）
+        self.assertEqual(risk["window_end"], at("12:31").isoformat())
         self.assertEqual(len(self.storage.list_computations(record["id"])), 1)  # 步驟 3：計算 1 次
 
         # 步驟 6：第一次通知 12:01，再提醒 12:06、12:11

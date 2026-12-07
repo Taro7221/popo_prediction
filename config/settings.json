@@ -20,7 +20,7 @@
     "compute_timeout_seconds": { "value": 120, "source": "D-009" },
     "late_entry_limit_minutes": { "value": 30, "source": "D-049" },
     "max_retries": { "value": 3, "source": "D-053" },
-    "t_high": { "value": 0.15376342145405156, "source": "D-098" },
+    "t_high": { "value": 0.20641882416798454, "source": "D-122" },
     "t_low_ratio": { "value": 0.5, "source": "D-043" }
   },
   "notification": {
