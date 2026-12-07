@@ -6,7 +6,7 @@
 - 只用驗證集；測試集留給 T-73。
 - 結果寫到 storage.model_dir/threshold.json。
 
-用法：python -m devtools.select_threshold
+用法：python -m devtools.select_threshold --model-dir <其他資料夾>（D-124）
 """
 
 import json
@@ -18,7 +18,7 @@ from app.rules.probability import event_probability
 from devtools import simulate
 from devtools.split import split_meals
 from devtools.threshold_search import search_threshold
-from devtools.train import build_rows
+from devtools.train import build_rows, legacy_model_dir
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
@@ -30,9 +30,8 @@ def collect(rows, assignment, model, h0, set_name, window):
     return probabilities, actual
 
 
-def run():
-    settings = load_settings()
-    model_dir = PROJECT_DIR / settings.get("storage.model_dir")
+def run(model_dir=None):
+    model_dir = legacy_model_dir(model_dir)  # D-124
     params = simulate.load_params()
     sim = simulate.generate(params)
     rows, _ = build_rows(sim, params)
@@ -59,7 +58,11 @@ def run():
 
 
 if __name__ == "__main__":
-    r = run()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="舊的「每一餐」模型找門檻（D-124：必須指定其他資料夾）")
+    parser.add_argument("--model-dir", required=True)
+    r = run(model_dir=parser.parse_args().model_dir)
     e = r.evaluation
     print(f"T_high＝{r.t_high!r}；T_low＝{r.t_low!r}；情況＝{r.case}")
     print(f"驗證集：TP {e.tp}、FP {e.fp}、FN {e.fn}、TN {e.tn}；Precision {e.precision}；Recall {e.recall}")

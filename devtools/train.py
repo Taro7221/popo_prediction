@@ -10,7 +10,7 @@
 - 訓練時每餐的觀察時間在 30 分鐘（observation.positive_window_minutes）截斷（D-093）。
 - 資料寫到 storage.simulated_dir，模型寫到 storage.model_dir（D-092）。
 
-用法：python -m devtools.train
+用法：python -m devtools.train --model-dir <其他資料夾>（D-124：不得覆寫現用模型）
 """
 
 import bisect
@@ -32,6 +32,19 @@ from devtools import simulate
 from devtools.split import split_meals
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
+
+
+def legacy_model_dir(model_dir) -> Path:
+    """D-124：舊的「每一餐」工具必須指定另一個資料夾，不得覆寫現用模型（storage.model_dir）。"""
+    current = (PROJECT_DIR / load_settings().get("storage.model_dir")).resolve()
+    if model_dir is None:
+        raise ValueError("舊的「每一餐」工具必須指定 model_dir（D-124）")
+    target = Path(model_dir)
+    if not target.is_absolute():
+        target = PROJECT_DIR / target
+    if target.resolve() == current:
+        raise ValueError("不得覆寫現用的「從現在起 30 分鐘」模型；請指定其他資料夾（D-124）")
+    return target
 
 
 # ---------------------------------------------------------------- 損失與早停
@@ -190,13 +203,13 @@ def fit(sim, params, patience: int) -> FitResult:
     )
 
 
-def run(patience: Optional[int] = None) -> FitResult:
-    """完整流程：產生模擬資料 → 切分 → 訓練 → H0 → 存檔。"""
+def run(patience: Optional[int] = None, model_dir=None) -> FitResult:
+    """完整流程：產生模擬資料 → 切分 → 訓練 → H0 → 存檔（model_dir 必須另外指定，D-124）。"""
     settings = load_settings()
+    model_dir = legacy_model_dir(model_dir)
     if patience is None:
         patience = settings.get("training.early_stopping_patience")  # K；null → UndecidedValueError
     data_dir = PROJECT_DIR / settings.get("storage.simulated_dir")
-    model_dir = PROJECT_DIR / settings.get("storage.model_dir")
 
     params = simulate.load_params()
     sim = simulate.generate(params)
@@ -225,5 +238,9 @@ def run(patience: Optional[int] = None) -> FitResult:
 
 
 if __name__ == "__main__":
-    fitted = run()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="舊的「每一餐」模型訓練（D-124：必須指定其他資料夾）")
+    parser.add_argument("--model-dir", required=True)
+    fitted = run(model_dir=parser.parse_args().model_dir)
     print(f"H0＝{fitted.h0:.6f}；最佳 epoch {fitted.best_epoch}；排除 {len(fitted.excluded)} 餐")

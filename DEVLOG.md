@@ -1621,3 +1621,18 @@
 ### 驗證
 - `npm test` 117 項通過（含端到端：前端接真的伺服器，38 個特徵的測試替身）；型別檢查沒有錯誤；`npm run build` 成功；全部 Python 測試 550 項通過。
 - **尚未在真正的瀏覽器中操作確認**。
+
+## 2026-12-07｜T-85 舊的「每一餐」訓練工具加防護；通知維持每 10 分鐘（D-124）
+
+### 使用者請我做的事
+- T-82 回報的兩個問題：通知選擇維持每 10 分鐘（D-077 不變）；舊工具選擇加防護。
+
+### 我做的事
+- 先寫文件：`decisions.md` D-124、`tasks.md` T-85。
+- 先寫測試：`tests/test_legacy_guard.py` 3 項（沒有指定或指定現用資料夾時 ValueError；acceptance 必須指定門檻；現用模型檔不得被動到）。
+- **出錯並已還原**：確認測試失敗時，舊的 `train.run()` 還沒有防護，所以真的執行了訓練，把 `data/model/` 的 `deepsurv.pt`、`model.json`、`training_summary.json` 覆寫回舊的「每一餐」模型。已用 `git checkout -- data/model/` 從 T-82 的 commit 還原，確認與版本庫完全相同（38 個特徵）。`data/simulated/` 也被重寫，但同參數同種子，內容相同。原因是測試設計：在沒有防護的程式上測「會不會拒絕」會真的執行。
+- 實作：`devtools/train.py` 新增 `legacy_model_dir`；三個工具的 `run` 必須指定其他資料夾，acceptance 另須指定 `t_high`；直接執行改用 `--model-dir`、`--t-high`。
+- 實作前記錄測試檔 SHA-256，實作後確認沒有被修改。
+
+### 驗證
+- 全部 Python 測試 553 項通過；`data/model/` 與版本庫相同。
