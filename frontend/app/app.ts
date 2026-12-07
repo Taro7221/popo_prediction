@@ -133,6 +133,10 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
   function show(view: View, saved: string[] = []): void {
     nav.hidden = view === "setup";
     renderReport = null;
+    for (const item of nav.querySelectorAll<HTMLElement>("[data-nav]")) {
+      if (item.dataset.nav === view) item.setAttribute("aria-current", "page"); // D-119
+      else item.removeAttribute("aria-current");
+    }
     if (view === "setup") main.replaceChildren(setupView());
     else if (view === "diet") main.replaceChildren(dietView());
     else if (view === "risk") main.replaceChildren(riskView(saved));
@@ -147,7 +151,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
     ["diary", t.app.nav_diary],
   ] as const;
   for (const [view, label] of navItems) {
-    const button = el("button", { type: "button", "data-nav": view }, label);
+    const button = el("button", { type: "button", "data-nav": view, className: "nav-item" }, label);
     button.addEventListener("click", () => show(view));
     nav.append(button);
   }
@@ -190,7 +194,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       el("h1", {}, s.title),
       el("p", {}, s.hint),
       el("label", {}, s.nickname, el("input", { name: "nickname", type: "text" })),
-      el("button", { type: "submit" }, s.submit),
+      el("button", { type: "submit", className: "btn btn-primary" }, s.submit),
       area.alert,
     );
     form.addEventListener("submit", async (event) => {
@@ -202,7 +206,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       else if (result.data.error === "second_elder") area.alert.textContent = t.validation.second_elder;
       else area.alert.textContent = s.nickname_required;
     });
-    return el("section", { "data-view": "setup" }, form);
+    return el("section", { "data-view": "setup", className: "card" }, form);
   }
 
   // ---- 飲食紀錄
@@ -234,7 +238,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
         );
       }),
     );
-    const helpButton = el("button", { type: "button", "data-action": "food-help" }, f.how_to_judge);
+    const helpButton = el("button", { type: "button", "data-action": "food-help", className: "btn btn-secondary" }, f.how_to_judge);
     helpButton.addEventListener("click", () => { help.hidden = !help.hidden; });
 
     const form = el("form", { "data-form": "diet", className: "stack" },
@@ -246,7 +250,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       el("p", {}, f.mixed_meal_hint),
       el("label", {}, f.water, el("input", { name: "water_ml", type: "number", inputmode: "numeric" })),
       el("p", {}, f.no_edit_notice),
-      el("button", { type: "submit" }, f.submit),
+      el("button", { type: "submit", className: "btn btn-primary" }, f.submit),
       area.alert,
       area.status,
     );
@@ -285,8 +289,8 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
     }
 
     function openLimitDialog(): void {
-      const confirm = el("button", { type: "button", "data-action": "confirm" }, t.validation.confirm_submit);
-      const cancel = el("button", { type: "button", "data-action": "cancel" }, t.validation.go_back);
+      const confirm = el("button", { type: "button", "data-action": "confirm", className: "btn btn-primary" }, t.validation.confirm_submit);
+      const cancel = el("button", { type: "button", "data-action": "cancel", className: "btn btn-secondary" }, t.validation.go_back);
       const dialog = el("div", { "data-dialog": "water-limit", role: "dialog", className: "dialog stack" },
         el("p", {}, fill(t.validation.water_over_limit, { limit: ui.settings.water_upper_limit_ml })),
         confirm,
@@ -304,7 +308,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       event.preventDefault();
       void submitDiet(false);
     });
-    return el("section", { "data-view": "diet" }, form);
+    return el("section", { "data-view": "diet", className: "card" }, form);
   }
 
   // ---- 排便日誌
@@ -328,7 +332,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
         el("label", { className: "choice" }, el("input", { type: "radio", name: "incontinent", value: "false" }), b.no),
       ),
       el("p", {}, b.no_edit_notice),
-      el("button", { type: "submit" }, b.submit),
+      el("button", { type: "submit", className: "btn btn-primary" }, b.submit),
       area.alert,
       area.status,
     );
@@ -354,14 +358,14 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       if (d.invalid_fields?.includes("bowel_time")) messages.push(t.validation.future_time);
       area.alert.textContent = messages.join(" ");
     });
-    return el("section", { "data-view": "bowel" }, form);
+    return el("section", { "data-view": "bowel", className: "card" }, form);
   }
 
   // ---- 查看日誌與每日失禁
   function diaryView(): HTMLElement {
     const d = t.diary;
     const b = t.bowel_form;
-    const section = el("section", { "data-view": "diary", className: "stack" }, el("h1", {}, d.title));
+    const section = el("section", { "data-view": "diary", className: "card stack" }, el("h1", {}, d.title));
     const body = el("div");
     section.append(body);
 
@@ -395,8 +399,8 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
         el("thead", {}, el("tr", {}, el("th", {}, d.col_time), el("th", {}, d.col_bristol), el("th", {}, d.col_incontinent))),
         el("tbody", {}, ...rows),
       );
-      const prev = el("button", { type: "button", "data-action": "prev", disabled: logs.page <= 1 }, d.prev_page);
-      const next = el("button", { type: "button", "data-action": "next", disabled: logs.page >= logs.total_pages }, d.next_page);
+      const prev = el("button", { type: "button", "data-action": "prev", disabled: logs.page <= 1, className: "btn btn-secondary" }, d.prev_page);
+      const next = el("button", { type: "button", "data-action": "next", disabled: logs.page >= logs.total_pages, className: "btn btn-secondary" }, d.next_page);
       prev.addEventListener("click", () => void load(logs.page - 1));
       next.addEventListener("click", () => void load(logs.page + 1));
       const info = el("p", { "data-diary": "page-info" }, fill(d.page_info, { page: logs.page, total: logs.total_pages }));
@@ -417,7 +421,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
     });
     const riskBox = el("div", { className: "stack" });
     const reportBox = el("div");
-    const section = el("section", { "data-view": "risk", className: "stack" },
+    const section = el("section", { "data-view": "risk", className: "card stack" },
       el("h1", {}, t.app.nav_risk), status, riskBox, reportBox);
 
     function renderRisk(state: string, risk: Dict | null): void {
@@ -434,7 +438,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       } else if (risk.status === "failed") {
         riskBox.replaceChildren(message(r.unavailable)); // D-028
         if (risk.retry_available) {
-          const retry = el("button", { type: "button", "data-action": "retry" }, r.retry);
+          const retry = el("button", { type: "button", "data-action": "retry", className: "btn btn-primary" }, r.retry);
           retry.addEventListener("click", () => void doRetry());
           riskBox.append(retry);
         }
@@ -489,7 +493,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
             el("label", { className: "choice" }, el("input", { type: "radio", name: "option", value: option }), option),
           ),
         ),
-        el("button", { type: "submit" }, rp.submit),
+        el("button", { type: "submit", className: "btn btn-primary" }, rp.submit),
         alert,
       );
       form.addEventListener("submit", async (event) => {
@@ -538,7 +542,7 @@ export async function startApp(root: HTMLElement, fetchFn: typeof fetch): Promis
       const chosen = t.notification.candidates[t.notification.selected];
       const icon = el("div", { "data-notify": "icon" });
       icon.innerHTML = ui.icons[chosen.icon] ?? "";
-      const acknowledge = el("button", { type: "button", "data-action": "acknowledge" }, t.notification.acknowledge);
+      const acknowledge = el("button", { type: "button", "data-action": "acknowledge", className: "btn btn-primary" }, t.notification.acknowledge);
       acknowledge.addEventListener("click", () => void doAcknowledge(note.id));
       dialog = el("div", { "data-dialog": "notification", role: "alertdialog", className: "notify stack" },
         icon,

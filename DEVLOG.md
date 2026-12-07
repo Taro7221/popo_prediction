@@ -1493,3 +1493,24 @@
 ### 編號更正
 - 這項工作進行中，另一個 session 已 commit 並 push `04af5ff`（D-113～D-117、T-75、T-76）。本任務原本用的 D-113、T-75 與其重複，改為 **D-118**、**T-77**（commit `b038ffa` 的訊息仍寫 T-75、D-113）。
 - 一併更新 `devtools/oracle_bound.py` 與 `tests/test_oracle_bound.py` 開頭說明中的編號（只改註解，測試內容不變）。
+
+## 2026-12-07｜T-78 F1 前端畫面樣式（D-119）
+
+### 使用者請我做的事
+- 回報前端的 Tailwind 沒有渲染出來；確認原因後，請我補上畫面樣式，先寫測試，再實作、打勾、寫 DEVLOG、commit、push。
+
+### 原因
+- Tailwind 有正常編譯與載入（伺服器回傳 200、`text/css`），但 F1 只用了少數自訂 class，沒有做畫面設計；Tailwind 的基礎重設把按鈕外框與底色、標題大小都清掉，按鈕看起來和文字一樣。
+
+### 決定（`decisions.md` D-119）
+- 只改 F1；樣式寫在 `style.css`，`app.ts` 只加語意 class 與 `aria-current`。
+- 按鈕分主要／次要，有外框與底色、聚焦外框，高度 ≥ 44px（WCAG 2.5.5）；導覽標出目前分頁；每頁內容放進卡片；顏色用 CSS 變數，文字對比 ≥ 4.5（WCAG 1.4.3）。實際色值為 Claude 預設。
+
+### 我做的事
+- 先寫測試並確認失敗：`frontend/tests/app_style.test.ts` 12 項（各畫面按鈕的 class 與卡片、導覽的 `aria-current`、CSS 顏色對比實際計算、按鈕外框底色與高度、主要按鈕用主色、聚焦外框、目前分頁與卡片樣式、字體下限）；11 項失敗、字體下限 1 項本來就符合。
+- 實作：`frontend/app/app.ts` 加上 `btn`、`btn-primary`、`btn-secondary`、`nav-item`、`card` 與 `aria-current`；`frontend/app/style.css` 重寫（顏色變數、導覽、卡片、按鈕、表單欄位、選項、訊息、超量確認、日誌表格、通知）。
+- 實作前記錄測試檔 SHA-256，實作後確認沒有被修改。
+
+### 驗證
+- `npm test` 99 項通過；型別檢查沒有錯誤；`npm run build` 成功（CSS 9.71 kB）；全部 Python 測試通過。
+- jsdom 不會套用 CSS，實際畫面**尚未在瀏覽器確認**。

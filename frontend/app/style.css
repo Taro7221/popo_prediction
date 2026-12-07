@@ -1,16 +1,71 @@
 @import "tailwindcss";
 
+/* D-119：F1 畫面樣式。顏色與尺寸為 Claude 的預設；文字與底色對比 ≥ 4.5（WCAG 1.4.3），按鈕高度 ≥ 44px（WCAG 2.5.5） */
+:root {
+  --c-bg: #f4f6f8;
+  --c-surface: #ffffff;
+  --c-ink: #1b2430;
+  --c-muted: #4b5563;
+  --c-line: #c9d1da;
+  --c-primary: #1f5fa8;
+  --c-on-primary: #ffffff;
+  --c-primary-soft: #e3edf8;
+  --c-error: #b42318;
+  --c-ok: #166534;
+}
+
 /* D-013：根元素字體由程式設為設定檔的下限；表單元件沿用，不使用瀏覽器預設的小字 */
+body { background: var(--c-bg); color: var(--c-ink); line-height: 1.5; }
 input, button, select, textarea { font: inherit; }
+h1 { font-size: 1.5em; font-weight: 700; line-height: 1.25; }
+h2 { font-size: 1.25em; font-weight: 700; line-height: 1.3; }
+h3 { font-weight: 700; }
 .stack > * + * { margin-top: 1rem; }
-.app-nav { display: flex; gap: 1rem; padding: 1rem; }
-.app-main { padding: 1rem; }
-.choice { display: block; }
-.msg-error { color: #b91c1c; }
-.msg-ok { color: #15803d; }
-.dialog { border: 2px solid currentColor; padding: 1rem; }
-.diary td, .diary th { border: 1px solid #9ca3af; padding: 0.5rem; }
-.pager { display: flex; gap: 1rem; align-items: center; }
+
+/* 導覽：目前所在分頁要看得出來 */
+.app-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem; background: var(--c-surface); border-bottom: 1px solid var(--c-line); position: sticky; top: 0; z-index: 5; }
+.nav-item { min-height: 44px; padding: 0.25rem 0.75rem; border: 2px solid transparent; border-radius: 0.5rem; background: transparent; color: var(--c-ink); cursor: pointer; }
+.nav-item:hover { background: var(--c-primary-soft); }
+.nav-item[aria-current="page"] { background: var(--c-primary-soft); border-color: var(--c-primary); color: var(--c-primary); font-weight: 700; }
+.nav-item:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 2px; }
+
+/* 內容 */
+.app-main { padding: 1rem; max-width: 48rem; margin: 0 auto; }
+.card { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: 0.75rem; padding: 1rem; }
+
+/* 按鈕：有外框與底色，一眼看得出可以按 */
+.btn { min-height: 44px; padding: 0.25rem 1rem; border: 2px solid var(--c-primary); border-radius: 0.5rem; background: var(--c-surface); color: var(--c-primary); font-weight: 700; cursor: pointer; }
+.btn-primary { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-on-primary); }
+.btn-secondary { background: var(--c-surface); color: var(--c-primary); }
+.btn:hover { filter: brightness(0.95); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+.btn:disabled { border-color: var(--c-line); background: var(--c-bg); color: var(--c-muted); cursor: not-allowed; filter: none; transform: none; }
+
+/* 表單 */
+fieldset { border: 1px solid var(--c-line); border-radius: 0.5rem; padding: 0.5rem 1rem 1rem; }
+legend { font-weight: 700; padding: 0 0.25rem; }
+label { display: block; }
+input[type="text"], input[type="number"], input[type="datetime-local"] { display: block; width: 100%; min-height: 44px; margin-top: 0.25rem; padding: 0.25rem 0.5rem; border: 2px solid var(--c-line); border-radius: 0.5rem; background: var(--c-surface); color: var(--c-ink); }
+input:focus-visible { outline: 3px solid var(--c-primary); outline-offset: 1px; }
+.choice { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.25rem 0.5rem; border-radius: 0.5rem; cursor: pointer; }
+.choice:hover { background: var(--c-primary-soft); }
+.choice input { width: 1.25em; height: 1.25em; accent-color: var(--c-primary); flex: none; }
+.msg-error { color: var(--c-error); font-weight: 700; }
+.msg-ok { color: var(--c-ok); font-weight: 700; }
+.msg-error:empty, .msg-ok:empty { display: none; }
+
+/* 超量確認 */
+.dialog { border: 2px solid var(--c-primary); border-radius: 0.75rem; padding: 1rem; background: var(--c-primary-soft); }
+
+/* 排便日誌 */
+.diary { width: 100%; border-collapse: collapse; }
+.diary td, .diary th { border: 1px solid var(--c-line); padding: 0.5rem; text-align: left; }
+.diary th { background: var(--c-bg); }
+.pager { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+
 /* D-108：通知蓋住整個畫面，按「知道了」才關閉 */
-.notify { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #fff; text-align: center; z-index: 10; }
-.notify [data-notify="icon"] svg { width: 8rem; height: 8rem; }
+.notify { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; background: var(--c-surface); color: var(--c-ink); text-align: center; z-index: 10; padding: 1.5rem; }
+.notify [data-notify="icon"] svg { width: 8rem; height: 8rem; color: var(--c-primary); }
+.notify [data-notify="text"] { font-size: 1.5em; font-weight: 700; }
+.notify .btn { min-width: 12rem; }
