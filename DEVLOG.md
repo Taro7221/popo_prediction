@@ -1564,3 +1564,17 @@
 - 依 R15（D-088）：都沒達 Precision 目標 → 選驗證集 Precision 最高的門檻，結果只挑中 2 個時間點（1 對 1 錯）；T_high＝0.281。
 - 測試集：TP 0、FP 1、FN 3,942、TN 49,784；Precision 0%、Recall 0%；**未達標**。照這個門檻，展示時幾乎不會出現高風險。
 - 參考比較（驗證集挑門檻、測試集評估）：「Recall ≥ 20% 中 Precision 最高」→ 0.206，Precision 24.3%、Recall 17.9%；「F1 最高」→ 0.141，Precision 20.9%、Recall 58.2%。是否修改 R15 待使用者決定。
+
+## 2026-12-07｜R15「都沒達標」時改為 Recall ≥ 20% 中 Precision 最高（D-122，修正 D-088）
+
+### 使用者請我做的事
+- T-81 的新模型依 D-088 選出的門檻只挑中 2 個時間點；使用者選擇改為「Recall ≥ 20% 中 Precision 最高」。
+
+### 我做的事
+- 先寫文件：`decisions.md` D-122；`config/settings.json` 新增 `evaluation.min_recall_when_not_met`＝0.2。
+- 先寫測試並確認失敗：`tests/test_threshold_search.py` 新增 2 項（Precision 最高但 Recall < 20% 的門檻被排除；Recall 剛好 20% 可以選）；舊規則下分別選出 0.95、0.98，與預期不同而失敗。其中一項第一次寫時 0.4 的門檻 Precision 已達 83%（變成「只達 Precision」），在實作前修正。`tests/test_settings.py` 加入新參數。原本 3 項「都沒達標」的測試在新規則下結果不變。
+- 實作：`devtools/threshold_search.py`。實作前記錄測試檔 SHA-256，實作後確認沒有被修改。
+
+### 驗證
+- 全部 Python 測試 539 項通過。
+- 以新規則重跑 T-81 的正式規模訓練（暫存資料夾）：T_high＝0.2064；驗證集 Precision 27.2%、Recall 20.4%；測試集 TP 704、FP 2,193、FN 3,238、TN 47,592，**Precision 24.3%、Recall 17.9%，未達標**；約 5% 的時間點判為高風險。

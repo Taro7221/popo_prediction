@@ -5,7 +5,8 @@
 - 選擇順序（D-088）：
   1. 同時達到 Recall、Precision 目標 → Recall 最高者（D-041）。
   2. 只達 Precision 目標 → Recall 最高者。
-  3. 都沒達 Precision 目標 → Precision 最高者，標示「模型未達標」（D-042）。
+  3. 都沒達 Precision 目標 → 只在 Recall ≥ evaluation.min_recall_when_not_met 的門檻中選 Precision 最高者
+     （D-122；沒有這樣的門檻時，從全部門檻中選），標示「模型未達標」（D-042）。
   平手：比 Recall 平手看 Precision；比 Precision 平手看 Recall；仍平手選數值較高的門檻。
   Recall 無法計算（沒有陽性）時視為最低。
 - T_low ＝ T_high × 設定檔 risk.t_low_ratio（D-043）。
@@ -44,6 +45,7 @@ def search_threshold(probabilities: Sequence[float], actual_positive: Sequence[b
     settings = load_settings()
     target_precision = Fraction(str(settings.get("evaluation.target_precision")))
     target_recall = Fraction(str(settings.get("evaluation.target_recall")))
+    min_recall = Fraction(str(settings.get("evaluation.min_recall_when_not_met")))
     positives = sum(1 for a in actual_positive if a)
 
     # (門檻, Precision, Recall)；Recall 無法計算時記為 _LOWEST
@@ -67,7 +69,8 @@ def search_threshold(probabilities: Sequence[float], actual_positive: Sequence[b
     elif precision_only:
         case, pool, key = PRECISION_ONLY, precision_only, lambda c: (c[2], c[1], c[0])
     else:
-        case, pool, key = NEITHER, candidates, lambda c: (c[1], c[2], c[0])
+        enough = [c for c in candidates if c[2] >= min_recall]  # D-122
+        case, pool, key = NEITHER, enough or candidates, lambda c: (c[1], c[2], c[0])
     t_high = max(pool, key=key)[0]
 
     return ThresholdResult(

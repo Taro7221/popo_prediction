@@ -46,7 +46,8 @@
   },
   "evaluation": {
     "target_recall": { "value": 0.8, "source": "REQ-4-05" },
-    "target_precision": { "value": 0.7, "source": "REQ-4-06" }
+    "target_precision": { "value": 0.7, "source": "REQ-4-06" },
+    "min_recall_when_not_met": { "value": 0.2, "source": "D-122" }
   },
   "split": {
     "ratios": { "value": [0.7, 0.15, 0.15], "source": "D-044" }

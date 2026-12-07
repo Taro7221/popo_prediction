@@ -1,7 +1,9 @@
 """T-54：R15 門檻搜尋（devtools/threshold_search.py）。
 
 對應案例：test-cases.md 第 11.2 節 TC-R15-01～TC-R15-07。
-依據：D-012、D-037、D-041、D-042、D-043、D-088；R16（devtools/evaluate.py）。
+依據：D-012、D-037、D-041、D-042、D-043、D-088、D-122；R16（devtools/evaluate.py）。
+D-122：都沒達 Precision 目標時，只在 Recall ≥ evaluation.min_recall_when_not_met 的門檻中選 Precision 最高者；
+       沒有這樣的門檻時（例如沒有陽性），照原本選 Precision 最高者。
 
 R15 的介面（本測試同時定義）：
 - search_threshold(probabilities, actual_positive) -> 搜尋結果，具有：
@@ -78,6 +80,29 @@ class TestSelection(ThresholdTestCase):
         self.assertEqual(r.case, "neither")
         self.assertTrue(r.model_not_met)
         self.assertFalse(r.evaluation.passed)
+
+
+    def test_D122_neither_excludes_thresholds_below_min_recall(self):
+        """20 個陽性。0.95：TP 2、FP 1，P 0.667、R 0.1（< 20%，排除）；
+        Recall ≥ 20% 的門檻中 Precision 最高的是 0.84（TP 6、FP 4，P 0.6、R 0.3）→ 選 0.84。
+        （照 D-088 原本的第 3 項會選 0.95。）"""
+        self.assertEqual(load_settings().get("evaluation.min_recall_when_not_met"), 0.2)
+        data = [(.97, F), (.96, T), (.95, T), (.90, F), (.89, F), (.88, T), (.87, T), (.86, F), (.85, T), (.84, T)]
+        data += [(.6, F)] * 30 + [(.5, T)] * 14
+        r = run(data)
+        self.assertEqual(r.t_high, .84)
+        self.assertEqual(r.case, "neither")
+        self.assertTrue(r.model_not_met)
+        self.assertAlmostEqual(r.evaluation.precision, 0.6, places=12)
+        self.assertAlmostEqual(r.evaluation.recall, 0.3, places=12)
+
+    def test_D122_recall_exactly_at_minimum_is_allowed(self):
+        """10 個陽性。0.98：TP 1、FP 1，P 0.5、R 0.1（排除）；0.95：TP 2、FP 3，P 0.4、R 0.2（剛好 20%，可以選）；
+        0.4：TP 10、FP 23，P 0.303 → 選 0.95。（照 D-088 原本的第 3 項會選 0.98。）"""
+        data = [(.99, F), (.98, T), (.97, F), (.96, F), (.95, T)] + [(.5, F)] * 20 + [(.4, T)] * 8
+        r = run(data)
+        self.assertEqual(r.t_high, .95)
+        self.assertEqual(r.case, "neither")
 
 
 class TestTies(ThresholdTestCase):

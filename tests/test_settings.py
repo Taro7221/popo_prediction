@@ -24,6 +24,7 @@ DECIDED = [
     ("nowcast.landmark_step_minutes", 15, "D-121"),
     ("nowcast.lookback_minutes", 180, "D-121"),
     ("nowcast.max_meals", 3, "D-121"),
+    ("evaluation.min_recall_when_not_met", 0.2, "D-122"),
     ("time.timezone", "Asia/Taipei", "D-040"),
     ("risk.window_minutes", 30, "D-010"),
     ("risk.compute_timeout_seconds", 120, "D-009"),
